@@ -39,11 +39,14 @@ const task = await imp('src/still/lib/task.mjs');
 const stillEnv = await imp('src/still/lib/env.mjs');
 
 /** The public docs, and the only Markdown files they may name. */
-const PUBLIC = ['README.md', 'INSTALL.md', 'UNINSTALL.md'];
+const PUBLIC = ['README.md', 'INSTALL.md', 'UNINSTALL.md', 'PRIVACY.md'];
 /** What of design/ the docs may name: the font and its licence, the colour tokens, the glyph atlas and the style tile. */
 const DESIGN_FILES = ['design/fonts/', 'design/tokens.json', 'design/atlas/', 'design/style-tile.'];
 /** External links the public docs may hold. */
-const EXTERNAL_LINKS = ['https://open-meteo.com/', 'https://github.com/tommysl8/PixelClock'];
+const EXTERNAL_LINKS = [
+  'https://open-meteo.com/', 'https://open-meteo.com/en/terms', 'https://github.com/tommysl8/PixelClock',
+  'https://github.com/tommysl8/cool-desktop/issues',
+];
 /** The pictures in docs/ and their exact sizes (tools/readme-shots.mjs draws them). */
 const PICTURES = {
   'docs/newtab.png': [2560, 1600],

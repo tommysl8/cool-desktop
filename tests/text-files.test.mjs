@@ -14,7 +14,7 @@ export const DIRS = ['src', 'tools', 'tests'];
 /** Text files outside those folders. */
 export const FILES = [
   '.gitattributes', '.gitignore', 'LICENSE', 'config/user.example.json', 'README.md', 'INSTALL.md', 'UNINSTALL.md',
-  'design/tokens.json', 'design/style-tile.html', 'design/style-tile.css', 'design/style-tile.js',
+  'PRIVACY.md', 'design/tokens.json', 'design/style-tile.html', 'design/style-tile.css', 'design/style-tile.js',
   'design/atlas/atlas.json', 'design/fonts/OFL.txt',
 ];
 const TEXT_RE = /\.(m?js|cjs|json|css|html|md|txt|py)$/i;
