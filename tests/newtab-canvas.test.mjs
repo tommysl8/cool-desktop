@@ -13,6 +13,7 @@ const C = require('../src/newtab/js/ntp-canvas.js');
 const S = require('../src/newtab/js/ntp-settings.js');
 const I = require('../src/newtab/canvas/ink.js');
 const D = require('../src/newtab/canvas/dash.js');
+const R = require('../src/newtab/canvas/room.js');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const HOST = 'canvas.example.edu';
 
@@ -223,13 +224,87 @@ test('dash: what is due: ahead, not handed in, not ticked off, soonest first; on
   assert.equal(D.when(t(2026, 9, 14, 12, 0), at, false), 'oct 14 12:00 pm');
 });
 
+test('room: nothing ever stands in front of the window, at any width; the note keeps clear of the clock', () => {
+  const box = (p) => [p.note && [p.note.x, p.note.y, p.note.w, p.note.h], p.clock && [p.clock.x, p.clock.y, p.clock.w, p.clock.h], p.mug && [p.mug.x, p.mug.y - 10, 9, 17],
+    p.thing && [p.thing.x, p.shelf - 13, 11, 13], p.lamp && [p.lamp.x, p.lamp.y, 15, 18], p.cat && [p.cat.x - 1, p.cat.y - 12, 22, 23], p.plant && [p.plant.x, p.plant.y, 15, 16],
+    p.books && [p.books.x, p.books.y, 21, 12], p.high && [p.high.x, p.high.y - 12, p.high.w, 18]].filter(Boolean);
+  const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  for (let cols = 66; cols <= 420; cols++) {
+    const p = R.plan(cols);
+    const g = [p.glass.x, p.glass.y, p.glass.w, p.glass.h];
+    assert.ok(g[0] >= 0 && g[0] + g[2] <= cols, `${cols}: the window fits`);
+    const all = box(p);
+    for (const b of all) assert.ok(!hit(b, g) && b[0] + b[2] <= cols, `${cols}: ${b}`);
+    if (p.note) assert.ok(!hit(all[0], all[1]), `${cols}: note and clock`);
+    assert.equal(!!p.cat, cols >= R.WHOLE, `${cols}: the cat`);
+  }
+});
+
+test('room: every theme draws; the glass holds the scene pixel for pixel; it is the same room every time', () => {
+  const px = Uint32Array.from({ length: 4096 }, (_, i) => (i * 2654435) & 0xffffff);
+  const face = { W: 3, lit: [[1, 2, 1], [1, 0, 1]] };
+  for (const theme of D.ORDER) {
+    for (const p of [R.plan(262), R.plan(90), R.nook(78)]) {
+      for (const o of [{ hour: 21, lamp: true, t: 3.1, face, heart: 0.5, awake: true }, { hour: 13, lamp: false, t: 7, face, still: true }]) {
+        const s = R.base(p, theme, o);
+        const before = s.d.slice();
+        R.live(s, p, theme, o);
+        const g = p.glass;
+        let moved = 0;
+        for (let y = 0; y < p.rows; y++) {
+          for (let x = 0; x < p.cols; x++) {
+            const i = (y * p.cols + x) * 4;
+            const same = [0, 1, 2, 3].every((k) => s.d[i + k] === before[i + k]);
+            if (R.clear(p, x, y)) assert.ok(same, `${theme}: ${x},${y} is on the glass`);
+            else if (!same) moved++;
+          }
+        }
+        assert.ok(moved > 60, `${theme}: ${moved}`);
+        const top = D.crop(theme, g.h);
+        assert.ok(top >= 0 && top + g.h <= 64);
+        R.glass(s, p, px, top);
+        // all of the scene but its round corners, untouched, and no light over it
+        const glow = R.glow(p, theme, o);
+        let shown = 0;
+        for (let y = 0; y < g.h; y++) {
+          for (let x = 0; x < 64; x++) {
+            if (!R.clear(p, g.x + x, g.y + y)) continue;
+            const i = ((g.y + y) * p.cols + g.x + x) * 4;
+            shown++;
+            assert.equal((s.d[i] << 16) | (s.d[i + 1] << 8) | s.d[i + 2], px[(top + y) * 64 + x]);
+            assert.equal(glow.d[i + 3], 0);
+          }
+        }
+        assert.ok(shown > 64 * g.h - 40, `${shown} cells of scene`);
+        assert.deepEqual(R.base(p, theme, o).d, before);
+      }
+    }
+  }
+});
+
+test('room: its dark colours are no lighter than the plain ones, so text stays readable; canvas.css has the same', () => {
+  const css = read('src/newtab/canvas/canvas.css');
+  const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+  const plain = { wall: 0x3a303f, bg: 0x261f2a, panel: 0x2f2733, field: 0x3a313e, line: 0x4a3f4e };
+  assert.deepEqual(Object.keys(R.ROOMS).sort(), [...D.ORDER].sort());
+  for (const theme of D.ORDER) {
+    const t = R.tones(theme);
+    for (const k of Object.keys(plain)) assert.ok(R.lum(t[k]) <= R.lum(plain[k]) && R.lum(t[k]) > R.lum(plain[k]) * 0.8, `${theme} ${k} ${hex(t[k])}`);
+    assert.ok(css.includes(`html[data-pcd-canvas][data-pcd-room="${theme}"] { --p-wall: ${hex(t.wall)}; --p-bg: ${hex(t.bg)}; --p-panel: ${hex(t.panel)}; --p-field: ${hex(t.field)}; --p-line: ${hex(t.line)}; }`), theme);
+    const w = R.wall(120, 80, theme);
+    for (let i = 0; i < w.d.length; i += 4) assert.ok(R.lum((w.d[i] << 16) | (w.d[i + 1] << 8) | w.d[i + 2]) <= R.lum(t.wall) * 1.001, theme);
+  }
+  for (const [k, v] of Object.entries(plain)) assert.ok(css.includes(`--p-${k}: ${hex(v)};`), k);
+  for (const c of [I.TEXT, I.MUTED, I.LINK]) assert.ok(I.contrast(c, I.WALL) >= 4.5);
+});
+
 test('sources: styles only on screen and only under the look\'s own names, nothing from elsewhere, one request to the page\'s own site', () => {
   const css = read('src/newtab/canvas/canvas.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/url\(|@import|@font-face/.test(css));
   assert.match(css.trim(), /^@media screen \{/);
   const tops = [...css.matchAll(/^([^\s@}&][^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => s !== 'html[data-pcd-canvas]');
   for (const s of tops.flatMap((x) => x.split(/,(?![^(]*\))/)).map((x) => x.trim()).filter(Boolean)) assert.match(s, /data-pcd-canvas|#pcd-|\.pcd-/, s);
-  for (const f of ['canvas/boot.js', 'canvas/ink.js', 'canvas/dash.js', 'sw.js', 'js/ntp-canvas.js']) {
+  for (const f of ['canvas/boot.js', 'canvas/ink.js', 'canvas/room.js', 'canvas/dash.js', 'sw.js', 'js/ntp-canvas.js']) {
     const t = read(`src/newtab/${f}`);
     assert.ok(!/innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|XMLHttpRequest|WebSocket|sendBeacon/.test(t), f);
     assert.equal((t.match(/\bfetch\(/g) || []).length, f === 'canvas/dash.js' ? 1 : 0, `${f}: requests`);

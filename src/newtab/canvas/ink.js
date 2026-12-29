@@ -13,15 +13,17 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  var BG = [0x14, 0x10, 0x16];
-  var PANEL = [0x1d, 0x18, 0x1f];
-  var FIELD = [0x2a, 0x22, 0x29];
-  var LINE = [0x3a, 0x31, 0x38];
-  var EDGE = [0x6b, 0x5c, 0x66];
-  var TEXT = [0xec, 0xe4, 0xd8];
-  var MUTED = [0xa9, 0x9d, 0x91];
-  var ACCENT = [0xff, 0x9a, 0x3c];
-  var LINK = [0xf6, 0xbc, 0x82];
+  var BG = [0x26, 0x1f, 0x2a];
+  /** The lightest the wallpaper gets (PCD.room.tones().wall is exactly as light): what text straight on the page stands on. */
+  var WALL = [0x3a, 0x30, 0x3f];
+  var PANEL = [0x2f, 0x27, 0x33];
+  var FIELD = [0x3a, 0x31, 0x3e];
+  var LINE = [0x4a, 0x3f, 0x4e];
+  var EDGE = [0x7d, 0x6d, 0x7a];
+  var TEXT = [0xf4, 0xec, 0xe2];
+  var MUTED = [0xc4, 0xb8, 0xac];
+  var ACCENT = [0xf9, 0xb1, 0x7a];
+  var LINK = [0xfa, 0xcb, 0xa0];
   var MIN = 4.5;
   var brand = [];
 
@@ -65,6 +67,9 @@
     return [k(0), k(8), k(4)];
   }
   function lightness(c) { return (Math.max(c[0], c[1], c[2]) + Math.min(c[0], c[1], c[2])) / 510; }
+  /** The look's own dark colours take the room's hue (canvas.css: --p-bg ...), at the same darkness: a mark names them. */
+  var NAMED = [[BG, '--p-bg'], [PANEL, '--p-panel'], [FIELD, '--p-field'], [LINE, '--p-line']];
+  var lines = [LINE];
   function near(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 9; }
   function isBrand(c) { return brand.some(function (b) { return near(b, c); }); }
   /** The school's own link and button colours, which become the clock's amber. Greys are not a brand colour. */
@@ -108,12 +113,12 @@
     if (!c || c[3] < 0.06) return null;
     if (isBrand(c)) return ACCENT;
     var l = lum(c);
-    if (chroma(c) < 0.14) return l > 0.25 ? LINE : l < 0.12 && !near(c, LINE) && !near(c, EDGE) ? EDGE : null;
+    if (chroma(c) < 0.14) return l > 0.25 ? LINE : l < 0.12 && !near(c, EDGE) && !lines.some(function (n) { return near(c, n); }) ? EDGE : null;
     return l > 0.45 ? hsl(hue(c), 0.35, 0.34) : null;
   }
 
   var api = { parse: parse, hex: hex, lum: lum, contrast: contrast, surface: surface, text: text, line: line, setBrand: setBrand,
-    BG: BG, PANEL: PANEL, FIELD: FIELD, LINE: LINE, TEXT: TEXT, MUTED: MUTED, ACCENT: ACCENT, LINK: LINK };
+    BG: BG, WALL: WALL, PANEL: PANEL, FIELD: FIELD, LINE: LINE, TEXT: TEXT, MUTED: MUTED, ACCENT: ACCENT, LINK: LINK };
   var PCD = root.PCD || (root.PCD = {});
   PCD.ink = api;
   if (!root.document || !PCD.canvasLook) return api;
@@ -124,8 +129,10 @@
   var html = doc.documentElement;
   var look = PCD.canvasLook;
   var SKIP = /^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT|IFRAME|OBJECT|EMBED|VIDEO|AUDIO|CANVAS|IMG|PICTURE|SOURCE|HEAD|BR|WBR|MATH|TITLE)$/;
-  /** The school's own mark and a course's own colour stay as they are. */
-  var KEEP = '.ic-DashboardCard__header_hero, .ic-app-header__logomark-container, #logomark, .ic-brand-mobile-global-nav-logo, .ic-brand-app-header-logomark';
+  /** The school's own mark stays as it is; a course card is a photo that canvas.css knows all of. */
+  var KEEP = '.ic-DashboardCard, .ic-app-header__logomark-container, #logomark, .ic-brand-mobile-global-nav-logo, .ic-brand-app-header-logomark';
+  /** Ours, or known all through: never measured. */
+  var OWN = '#pcd-hero, .pcd-own, .ic-DashboardCard';
   var MARKS = ['data-pcd-b', 'data-pcd-c', 'data-pcd-l', 'data-pcd-f', 'data-pcd-g', 'data-pcd-h'];
   var MARKED = MARKS.map(function (m) { return '[' + m + ']'; }).join(',');
   var sheet = null;
@@ -144,7 +151,9 @@
         sheet = st.sheet;
       }
       var sel = 'html[' + look.ATTR + '] [' + attr + '="' + v + '"]' + (after || '');
-      sheet.insertRule('@media screen{' + sel + '{' + props.map(function (p) { return p + ':#' + v + ' !important'; }).join(';') + '}}', sheet.cssRules.length);
+      var own = NAMED.filter(function (n) { return n[0] === c; })[0];
+      var value = own ? 'var(' + own[1] + ')' : '#' + v;
+      sheet.insertRule('@media screen{' + sel + '{' + props.map(function (p) { return p + ':' + value + ' !important'; }).join(';') + '}}', sheet.cssRules.length);
     }
     return v;
   }
@@ -157,7 +166,7 @@
       var c = parse(cs.backgroundColor);
       if (c && c[3] > 0.5) return surface(c, cs.boxShadow !== 'none') || c;
     }
-    return BG;
+    return WALL;
   }
 
   function look1(el, on, plan, calm) {
@@ -202,7 +211,7 @@
   }
 
   function walk(el, on, plan, calm) {
-    if (SKIP.test(el.tagName) || el.id === 'pcd-hero' || el.id === 'pcd-scene' || el.classList.contains('pcd-own') || el.matches(KEEP)) return;
+    if (SKIP.test(el.tagName) || el.id === 'pcd-hero' || el.classList.contains('pcd-own') || el.matches(KEEP)) return;
     stats.seen++;
     if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
       if (el.tagName.toLowerCase() === 'svg') icon(el, on, plan);
@@ -228,6 +237,8 @@
   /** Clean the old marks, read everything, then write: one style pass each way. */
   function pass(roots) {
     var t0 = root.performance.now();
+    var room = parse(root.getComputedStyle(html).getPropertyValue('--p-line').trim());
+    lines = room ? [LINE, room] : [LINE];
     roots.forEach(function (r) {
       var old = Array.prototype.slice.call(r.querySelectorAll(MARKED));
       if (r.matches(MARKED)) old.push(r);
@@ -235,7 +246,7 @@
     });
     endFades();
     var plan = [];
-    roots.forEach(function (r) { walk(r, r === doc.body ? BG : behind(r.parentElement), plan, !r.closest('.user_content')); });
+    roots.forEach(function (r) { walk(r, r === doc.body ? WALL : behind(r.parentElement), plan, !r.closest('.user_content')); });
     plan.forEach(function (p) { p[0].setAttribute(p[1], rule(p[1], p[2], PROPS[p[1]])); });
     endFades();
     var ms = root.performance.now() - t0;
@@ -263,7 +274,7 @@
     }));
   }
   function ask(el) {
-    if (!el || el.nodeType !== 1) return;
+    if (!el || el.nodeType !== 1 || el.closest(OWN)) return;
     waiting.add(el);
     if (asked) return;
     asked = true;
@@ -280,7 +291,7 @@
 
   // a row or a button that turns light only under the pointer
   doc.addEventListener('pointerover', function (e) {
-    if (!look.on) return;
+    if (!look.on || (e.target.closest && e.target.closest(OWN))) return;
     root.requestAnimationFrame(function () {
       var el = e.target;
       for (var i = 0; el && el.nodeType === 1 && el !== doc.body && i < 5; i++, el = el.parentElement) {

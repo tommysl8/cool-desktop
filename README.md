@@ -98,9 +98,11 @@ The new tab's column ends in a small terminal. It has the keyboard as soon as th
 If your school uses Canvas, the new tab's look can move in there as well. Type `settings` in the terminal, tick
 **canvas** and give it your school's Canvas address. Chrome asks whether that one site is all right, and then:
 
-- the dashboard opens on the day's scene, with the big clock, a greeting and the next three things due;
-- every course gets a scene of its own, on its card and beside its pages; hover a card and press the little sun to
-  swap it for another one;
+- the dashboard opens on a little pixel room: the day's scene in a big window, string lights, a clock on the shelf and
+  a paper note with the next three things due. Click the lamp to switch it, or pet the cat;
+- every season and holiday has its own wallpaper, curtains and lights, and one small thing on the shelf;
+- your courses are photos taped to the wall, each with a scene of its own; hover one and press the little sun to swap it.
+  Inside the course, that scene is a small window over the menu, and the pages take its colours;
 - the rest of Canvas goes dark and warm, readable all the way through, and your teachers' own pages keep their font.
 
 Press **Pixel** in Canvas's side menu for the plain Canvas, and again to come back. The sign-in page, a quiz you're

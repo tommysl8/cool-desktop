@@ -42,7 +42,7 @@ export const TERM_SCRIPTS = Object.freeze(['term-commands.js', 'term-url.js', 't
 export const CONFIG_SCRIPT = 'pcd-config.js';
 /** The background worker, and the pixel look for Canvas (canvas/): what js/ntp-canvas.js registers for one site. */
 export const WORKER = 'sw.js';
-export const CANVAS_FILES = Object.freeze(['boot.js', 'canvas.css', 'ink.js', 'dash.js']);
+export const CANVAS_FILES = Object.freeze(['boot.js', 'canvas.css', 'ink.js', 'room.js', 'dash.js']);
 
 /** The manifest: these keys and values exactly, plus "description" (text) and "key" (the public key). */
 export const MANIFEST_SPEC = Object.freeze({

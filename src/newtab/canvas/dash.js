@@ -1,13 +1,15 @@
-/* PixelClock Desktop on Canvas: the scenes. On the dashboard, today's scene stands behind the page as it does on the new
- * tab, with the clock, a greeting and what is due next; every course card gets a scene of its own, and that scene
- * follows you into the course as a postcard over its menu. Also the "pixel" button in the main menu.
+/* PixelClock Desktop on Canvas: the scenes. The dashboard opens on a cozy pixel room (canvas/room.js) with today's scene
+ * in its window, the clock on the shelf, a lamp you can switch, a cat you can pet, and a note with a greeting and what is
+ * due next. Every course card is a photo of a scene of its own; that scene follows you into the course, as a small window
+ * over its menu, and gives the course's pages their wallpaper and colours. Also the "pixel" button in the main menu.
  *
  * What it reads: your own dashboard list from this Canvas site (/api/v1/planner/items, the list Canvas shows as "To Do"),
  * and the course number in a card's link, to remember which scene belongs to it. Nothing is sent anywhere: the only
  * request goes to the page's own site, and the course-to-scene map stays in this browser (chrome.storage.local).
  *
  * PCD.dash (pure, tested in Node): deal(map, id) -> { theme, map }, next(theme), due(items, now) -> [{ title, course, at,
- * url }], when(at, now, clock24) -> 'today 11:59 pm', rows(theme) -> the first scene row a card shows
+ * url }], when(at, now, clock24) -> 'today 11:59 pm', rows(theme) -> the first scene row a card shows, crop(theme, n) ->
+ * the same for a window n rows high
  */
 (function (root, factory) {
   var api = factory(root);
@@ -69,9 +71,13 @@
     return m ? m[1] : null;
   }
 
+  function rows(theme) { return TOP[theme] === undefined ? 16 : TOP[theme]; }
+  /** The first scene row in a window that is n rows high: the card's picture, opened evenly above and below. */
+  function crop(theme, n) { return Math.max(0, Math.min(64 - n, rows(theme) + Math.round((40 - n) / 2))); }
+
   var PCD = root.PCD || (root.PCD = {});
   var api = { ORDER: ORDER, TOP: TOP, deal: deal, next: next, due: due, when: when, dayLine: dayLine, courseOf: courseOf,
-    rows: function (theme) { return TOP[theme] === undefined ? 16 : TOP[theme]; } };
+    rows: rows, crop: crop };
   PCD.dash = api;
   if (!root.document || !PCD.canvasLook) return api;
 
@@ -103,13 +109,15 @@
     run();
   }) : null;
 
-  function art(canvas, theme, cols, rows) {
-    canvas.width = cols;
-    canvas.height = rows;
-    var a = { canvas: canvas, g: canvas.getContext('2d', { alpha: false }), rows: rows, left: Math.floor((64 - cols) / 2), seen: !seen, scene: null, img: null, theme: null };
-    a.img = a.g.createImageData(64, 64);
+  /** plan: draw the scene into a small window of the room instead of filling the canvas with it. */
+  function art(canvas, theme, plan) {
+    canvas.width = plan ? plan.cols : 64;
+    canvas.height = plan ? plan.rows : 40;
+    var a = { canvas: canvas, g: canvas.getContext('2d', { alpha: !!plan }), plan: plan || null, base: null, seen: !seen, scene: null, img: null, theme: null };
+    a.img = plan ? new root.ImageData(plan.cols, plan.rows) : a.g.createImageData(64, 64);
     a.show = function (id) {
       a.theme = id;
+      if (a.plan) a.base = null;
       a.scene = PCD.engine.createScene({});
       a.scene.want(id, { fade: false });
       draw(a, 1);
@@ -120,16 +128,35 @@
     run();
     return a;
   }
+  /** The heart over a cat that was just petted, 0..1 on its way up. */
+  var PET = 3;
+  function clock() { return root.performance.now() / 1000; }
+  function heart(a) { var left = (a.petted || 0) - clock(); return left > 0 ? Math.min(1, 1 - left / PET) : null; }
+  function pet(a, redraw) {
+    a.petted = clock() + PET;
+    redraw();
+    root.setTimeout(redraw, PET * 1000 + 60);
+  }
   function draw(a, steps) {
     var c = PCD.engine.ctx(new Date(), { clock24: prefs.clock24 });
     var mode = PCD.hook ? PCD.hook.mode : null;
     if (PCD.hook) PCD.hook.mode = 'none'; // the picture without the scene's own small clock
     for (var i = 0; i < steps; i++) a.scene.step(c);
-    a.scene.frame(c);
+    var f = a.scene.frame(c);
     if (PCD.hook) PCD.hook.mode = mode;
-    a.scene.rgba(a.img.data);
-    var top = Math.max(0, Math.min(64 - a.rows, api.rows(a.theme) + Math.round((40 - a.rows) / 2)));
-    a.g.putImageData(a.img, -a.left, -top);
+    if (!a.plan) {
+      a.scene.rgba(a.img.data);
+      a.g.putImageData(a.img, 0, -api.rows(a.theme));
+      return;
+    }
+    var o = { hour: c.hourFloat, t: clock(), still: calm(), awake: heart(a) !== null, heart: heart(a) };
+    if (!a.base || a.hour !== c.hours) a.base = PCD.room.base(a.plan, a.theme, o);
+    a.hour = c.hours;
+    a.img.data.set(a.base.d);
+    var s = { w: a.plan.cols, h: a.plan.rows, d: a.img.data };
+    PCD.room.live(s, a.plan, a.theme, o);
+    PCD.room.glass(s, a.plan, f.px, api.crop(a.theme, a.plan.glass.h));
+    a.g.putImageData(a.img, 0, 0);
   }
   function tick() {
     arts = arts.filter(function (a) {
@@ -176,7 +203,11 @@
     if (!hero || !id || hero.querySelector('.pcd-art')) return;
     var canvas = el('canvas', 'pcd-art pcd-own');
     hero.appendChild(canvas);
-    var a = art(canvas, sceneOf(id), 64, 40);
+    var a = art(canvas, sceneOf(id));
+    var tape = el('span', 'pcd-tape pcd-own');
+    tape.style.backgroundColor = hero.style.backgroundColor || '#e8c060';
+    tape.setAttribute('aria-hidden', 'true');
+    card.appendChild(tape);
     var b = el('button', 'pcd-next pcd-own', '☼');
     b.type = 'button';
     b.tabIndex = -1;
@@ -194,30 +225,45 @@
   }
   function cards() { doc.querySelectorAll('.ic-DashboardCard').forEach(dress); }
 
-  // ---- the hero: clock, greeting, what is due
+  // ---- the room's colours for the page, and its wallpaper
 
-  var PX = 9;
-  function paintClock(canvas, now, colon, color) {
-    var face = PCD.ascii.clockFace(now.getHours(), now.getMinutes(), { clock24: prefs.clock24, colon: colon });
-    var dpr = root.devicePixelRatio || 1;
-    var k = Math.max(1, Math.round(PX * dpr));
-    var w = face.W + 1;
-    canvas.width = w * k;
-    canvas.height = 6 * k;
-    canvas.style.width = (w * k) / dpr + 'px';
-    canvas.style.height = (6 * k) / dpr + 'px';
-    var g = canvas.getContext('2d');
-    face.lit.forEach(function (row, y) {
-      for (var x = 0; x < face.W; x++) if (row[x]) { g.fillStyle = '#3a2618'; g.fillRect((x + 1) * k, (y + 1) * k, k, k); }
-    });
-    face.lit.forEach(function (row, y) {
-      for (var x = 0; x < face.W; x++) {
-        if (!row[x] || (row[x] === 2 && !colon)) continue;
-        g.fillStyle = row[x] === 2 ? '#ff9a3c' : color;
-        g.fillRect(x * k, y * k, k, k);
-      }
-    });
+  var html = doc.documentElement;
+  var ROOM = 'data-pcd-room';
+  /** Which room this page is in; boot.js reads it back before the next page draws. */
+  function tint(theme) {
+    if (look.on) html.setAttribute(ROOM, theme);
+    look.room = theme;
+    try { root.localStorage.setItem(look.roomKey(), theme); } catch (e) { /* the next page starts in the plain colours */ }
+    paper(theme);
   }
+  var hung = null;
+  function paper(theme) {
+    var back = doc.getElementById('pcd-wall');
+    if (!back) {
+      back = el('canvas', 'pcd-own');
+      back.id = 'pcd-wall';
+      back.setAttribute('aria-hidden', 'true');
+      doc.body.insertBefore(back, doc.body.firstChild);
+      PCD.host.watchViewport(root, function () { paper(look.room); });
+    }
+    var dpr = root.devicePixelRatio || 1;
+    var k = Math.max(2, Math.round(4 * dpr));
+    var cols = Math.ceil(root.innerWidth * dpr / k);
+    var n = Math.ceil(root.innerHeight * dpr / k);
+    var key = [theme, cols, n].join();
+    back.style.width = cols * k / dpr + 'px';
+    back.style.height = n * k / dpr + 'px';
+    if (hung === key) return;
+    hung = key;
+    put(back, PCD.room.wall(cols, n, theme));
+  }
+  function put(canvas, s) {
+    if (canvas.width !== s.w) canvas.width = s.w;
+    if (canvas.height !== s.h) canvas.height = s.h;
+    canvas.getContext('2d').putImageData(new root.ImageData(s.d, s.w, s.h), 0, 0);
+  }
+
+  // ---- the note: a greeting and what is due
 
   function dueList(box) {
     var now = Date.now();
@@ -240,6 +286,7 @@
         var what = el('span', 'pcd-what');
         var a = el(d.url ? 'a' : 'span', '', d.title);
         if (d.url) a.href = d.url;
+        what.title = d.title + (d.course ? ' · ' + d.course : '');
         what.appendChild(a);
         if (d.course) what.appendChild(el('span', 'pcd-from', ' · ' + d.course));
         li.appendChild(what);
@@ -250,62 +297,190 @@
   }
 
   var stage = null;
+  var LAMP = 'pcd.lamp';
+  function lampOn() { try { return root.localStorage.getItem(LAMP) !== 'off'; } catch (e) { return true; } }
+
   function dashboard(dash) {
     if (doc.getElementById('pcd-hero')) return;
     var hero = el('section');
     hero.id = 'pcd-hero';
     hero.setAttribute('aria-label', 'pixelclock');
-    var clock = el('canvas');
-    clock.setAttribute('role', 'img');
+    var canvas = el('canvas');
+    canvas.setAttribute('role', 'img');
+    var note = el('div');
+    note.id = 'pcd-note';
     var hi = el('p', 'pcd-hi');
     var day = el('p', 'pcd-day');
     var list = el('div');
-    [clock, hi, day, list].forEach(function (n) { hero.appendChild(n); });
-    dash.insertBefore(hero, dash.firstChild);
-    var back = el('div');
-    back.id = 'pcd-scene';
-    doc.body.insertBefore(back, doc.body.firstChild);
+    [hi, day, list].forEach(function (n) { note.appendChild(n); });
+    var spot = function (name, title, fn) {
+      var b = el('button', 'pcd-spot');
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.addEventListener('click', fn);
+      b.name = name;
+      hero.appendChild(b);
+      return b;
+    };
+    var glow = el('canvas');
+    glow.id = 'pcd-glow';
+    glow.setAttribute('aria-hidden', 'true');
+    hero.appendChild(canvas);
+    hero.appendChild(glow);
+    hero.appendChild(note);
+    // above both columns, so the room is as wide as the page
+    var wide = dash.closest('#wrapper') || dash;
+    wide.insertBefore(hero, wide.firstChild);
 
-    var nav = doc.querySelector('.ic-app-header');
-    var reach = function () { return (nav ? nav.getBoundingClientRect().width : 84) + Math.min(560, root.innerWidth * 0.42); };
-    var layer = PCD.bleed.mountScene(back, { side: 'left', profile: 'newtab', style: false, pointer: false, statusTop: null, reach: reach() });
+    var g = canvas.getContext('2d');
+    var R = PCD.room;
+    var st = { theme: null, plan: null, base: null, img: null, sheet: null, face: null, colon: true, lamp: lampOn(), petted: 0, hour: -1, frames: 0 };
+    var again = function () { st.base = null; if (host && look.on) host.loop.kick(); };
+    var lamp = spot('lamp', 'the lamp', function () {
+      st.lamp = !st.lamp;
+      lamp.setAttribute('aria-pressed', String(st.lamp));
+      try { root.localStorage.setItem(LAMP, st.lamp ? 'on' : 'off'); } catch (e) { /* this page only */ }
+      again();
+    });
+    lamp.setAttribute('aria-pressed', String(st.lamp));
+    var cat = spot('cat', 'pet the cat', function () { pet(st, again); });
+    var view = spot('window', 'give the window a tap', function () { host.shake(); });
+
+    /** Whole device pixels per cell: the room takes a bit under half the window's height. */
+    var size = function () {
+      var dpr = root.devicePixelRatio || 1;
+      var w = hero.clientWidth || root.innerWidth;
+      var k = Math.max(Math.round(3 * dpr), Math.min(Math.round(8 * dpr), Math.round(root.innerHeight * 0.47 / R.ROWS * dpr), Math.floor(w * dpr / 66)));
+      var all = Math.floor(w * dpr / R.WHOLE); // rather smaller pixels than a room without its cat
+      if (all < k && all >= 3.5 * dpr) k = all;
+      var cols = Math.ceil(w * dpr / k);
+      var c = k / dpr;
+      if (!st.plan || st.plan.cols !== cols) {
+        st.plan = R.plan(cols);
+        st.img = new root.ImageData(cols, R.ROWS);
+        st.sheet = { w: cols, h: R.ROWS, d: st.img.data };
+        canvas.width = cols;
+        canvas.height = R.ROWS;
+        st.base = null;
+      }
+      [canvas, glow].forEach(function (e) {
+        e.style.width = cols * c + 'px';
+        e.style.height = R.ROWS * c + 'px';
+      });
+      var place = function (e, x, y, cw, ch) {
+        e.hidden = !cw;
+        e.style.left = x * c + 'px';
+        e.style.top = y * c + 'px';
+        e.style.width = cw * c + 'px';
+        e.style.height = ch * c + 'px';
+      };
+      var p = st.plan;
+      place(lamp, p.lamp ? p.lamp.x : 0, p.lamp ? p.lamp.y : 0, p.lamp ? 15 : 0, 18);
+      place(cat, p.cat ? p.cat.x : 0, p.cat ? p.cat.y - 1 : 0, p.cat ? 21 : 0, 12);
+      place(view, p.glass.x, p.glass.y, p.glass.w, p.glass.h);
+      note.className = p.note ? '' : 'pcd-under';
+      note.style.left = p.note ? p.note.x * c + 'px' : '';
+      note.style.top = p.note ? p.note.y * c + 'px' : '';
+      note.style.width = p.note ? p.note.w * c + 'px' : '';
+      note.style.maxHeight = p.note ? (p.clock.y - p.note.y - 1) * c + 'px' : '';
+      hero.style.height = p.note ? R.ROWS * c + 'px' : '';
+    };
+    /** Every frame: the scene in the glass. Ten times a second, or when something changed: the rest of the room. */
+    var paint = function (frame) {
+      if (!st.plan || !st.theme) return;
+      var now = new Date();
+      var p = st.plan;
+      var whole = !st.base || st.hour !== now.getHours() || st.frames % 3 === 0;
+      st.frames++;
+      if (whole) {
+        var o = { hour: now.getHours() + now.getMinutes() / 60, lamp: st.lamp, t: clock(), face: st.face, colon: st.colon, still: calm(), awake: heart(st) !== null, heart: heart(st) };
+        if (!st.base || st.hour !== now.getHours()) {
+          st.base = R.base(p, st.theme, o);
+          put(glow, R.glow(p, st.theme, o));
+        }
+        st.hour = now.getHours();
+        st.sheet.d.set(st.base.d);
+        R.live(st.sheet, p, st.theme, o);
+      }
+      R.glass(st.sheet, p, frame.px, crop(st.theme, p.glass.h));
+      if (whole) g.putImageData(st.img, 0, 0);
+      else g.putImageData(st.img, 0, 0, p.glass.x, p.glass.y, p.glass.w, p.glass.h);
+    };
     var host = PCD.host.create({
-      paint: layer.draw, sceneClock: 'none', profile: 'newtab',
+      paint: paint, sceneClock: 'none', profile: 'newtab',
       settings: { theme: prefs.theme, clock24: prefs.clock24, reducedMotion: prefs.reducedMotion, performance: prefs.performance, sunTimes: false, weatherFx: false }
     });
     var show = function (v) {
-      var c = v.clockColor;
       var now = new Date();
-      paintClock(clock, now, v.colon !== false, typeof c === 'number' ? '#' + ('00000' + c.toString(16)).slice(-6) : '#ece4d8');
-      var t = now.getHours();
-      clock.setAttribute('aria-label', (prefs.clock24 ? two(t) : t % 12 || 12) + ':' + two(now.getMinutes()));
+      var h = now.getHours();
+      if (PCD.room.ROOMS[v.id] && st.theme !== v.id) {
+        st.theme = v.id;
+        st.base = null;
+        tint(v.id);
+      }
+      st.colon = v.colon !== false;
+      st.face = PCD.ascii.clockFace(h, now.getMinutes(), { clock24: prefs.clock24, colon: true });
+      canvas.setAttribute('aria-label', (prefs.clock24 ? two(h) : h % 12 || 12) + ':' + two(now.getMinutes()));
       hi.textContent = PCD.greet.line(now, root.PixelClock);
       day.textContent = dayLine(now);
     };
-    var size = function () { layer.setViewport(root.innerWidth, root.innerHeight, root.devicePixelRatio || 1, { reach: reach() }); };
     host.on('view', show);
     host.on('colon', function () { show(host.view()); });
-    size();
-    PCD.host.watchViewport(root, function () { size(); show(host.view()); });
-    if (look.on) host.start();
     show(host.view());
+    size();
+    PCD.host.watchViewport(root, function () { size(); again(); });
+    if (root.ResizeObserver) new root.ResizeObserver(function () { size(); }).observe(wide); // the main menu opens and closes
+    if (look.on) host.start();
     dueList(list);
-    stage = { host: host, layer: layer, on: look.on };
+    stage = { host: host, on: look.on };
   }
 
-  // ---- a course page: its scene over the menu
+  // ---- a course page: its scene in a small window over the menu, a string of lights along the top
 
-  function postcard() {
+  function course(id) {
     var side = doc.querySelector('#left-side #sticky-container') || doc.getElementById('left-side');
-    var id = courseOf(root.location.pathname);
-    if (!side || !id || doc.getElementById('pcd-card')) return;
+    var theme = sceneOf(id);
+    tint(theme);
+    if (!side || doc.getElementById('pcd-card')) return;
+    var dpr = root.devicePixelRatio || 1;
+    var k = Math.max(1, Math.floor(156 * dpr / PCD.room.NOOK));
+    var plan = PCD.room.nook(Math.floor(156 * dpr / k));
     var box = el('div', 'pcd-own');
     box.id = 'pcd-card';
-    box.setAttribute('aria-hidden', 'true');
     var c = el('canvas');
+    c.style.width = plan.cols * k / dpr + 'px';
+    c.style.height = plan.rows * k / dpr + 'px';
+    c.setAttribute('aria-hidden', 'true');
     box.appendChild(c);
     side.insertBefore(box, side.firstChild);
-    art(c, sceneOf(id), 52, 30);
+    var a = art(c, theme, plan);
+    box.title = 'pet the cat';
+    box.addEventListener('click', function () { pet(a, function () { draw(a, 1); }); });
+    garland(theme);
+  }
+  function garland(theme) {
+    var wide = doc.getElementById('wrapper');
+    if (!wide) return;
+    var c = el('canvas', 'pcd-own');
+    c.id = 'pcd-lights';
+    c.setAttribute('aria-hidden', 'true');
+    wide.insertBefore(c, wide.firstChild);
+    var t = 0;
+    var paint = function () {
+      if (!look.on || doc.hidden) return;
+      var dpr = root.devicePixelRatio || 1;
+      var k = Math.max(1, Math.round(3 * dpr));
+      var cols = Math.ceil((wide.clientWidth || root.innerWidth) * dpr / k);
+      c.style.width = cols * k / dpr + 'px';
+      c.style.height = PCD.room.LIGHTS * k / dpr + 'px';
+      put(c, PCD.room.lights(cols, theme, t, calm()));
+    };
+    paint();
+    // a slow twinkle, four times a second and only while there is a page to see
+    root.setInterval(function () { if (!calm() && prefs.performance !== 'on' && root.scrollY < 40) { t += 0.25; paint(); } }, 250);
+    PCD.host.watchViewport(root, paint);
+    look.onChange(paint);
   }
 
   // ---- the "pixel" button
@@ -345,15 +520,20 @@
     look.onChange(label);
   }
 
+  function today() {
+    var d = new Date();
+    return PCD.engine.autoId(root.PixelClock, d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
   function dressPage() {
     button();
     if (!look.on) return;
     var dash = doc.getElementById('dashboard');
+    var id = courseOf(root.location.pathname);
     if (dash) {
       dashboard(dash);
       cards();
-    }
-    postcard();
+    } else if (id) course(id);
+    else tint(prefs.theme !== 'auto' && PCD.room.ROOMS[prefs.theme] ? prefs.theme : today());
   }
 
   function start(got) {

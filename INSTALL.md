@@ -75,7 +75,7 @@ on as soon as the extension loads, and there's nothing to do here. Without it, t
    your links is a Canvas address, or an **address** field when none is.
 2. If you see the field, paste your school's Canvas address and press Enter. You see Chrome ask about that site.
 3. Click **Allow** in Chrome's box. You see `on. have a look at canvas` under the tick.
-4. Go to Canvas. You see the scene, the clock and what's due next on the dashboard, and a scene on every course.
+4. Go to Canvas. You see a pixel room with the clock and what's due next on the dashboard, and a scene on every course.
 5. To get the plain Canvas back for a while, click **Pixel** in its side menu. You see the usual colours; click it
    again for the scenes. Unticking **canvas** in the settings turns it off for good.
 

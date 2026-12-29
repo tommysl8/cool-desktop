@@ -26,7 +26,8 @@ same.) It's for that one site, and it runs nowhere else.
   give each course its scene.
 - On the dashboard it asks your own Canvas for your upcoming work, the way the page itself does, and shows the next
   three things due. The titles stay on that page: they aren't saved, and they aren't sent anywhere.
-- Which scene belongs to which course number, and whether you switched the look off, is kept in this browser.
+- Which scene belongs to which course number, whether you switched the look off, and whether the lamp in the room is on,
+  is kept in this browser.
 - It stays out of the sign-in page, a quiz you're taking and the gradebook.
 
 Untick it in the settings and it's gone from Canvas the next time a page loads.

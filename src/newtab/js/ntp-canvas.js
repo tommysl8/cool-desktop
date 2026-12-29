@@ -36,8 +36,8 @@
   /** The scene's scripts in load order: the clock's engine and schedule, the themes, the shared drawing parts. */
   var SCENE_SCRIPTS = ['js/pixelclock/engine.js', 'js/pcd-hook.js', 'js/pixelclock/schedule.js']
     .concat(THEMES.map(function (id) { return 'js/pixelclock/themes/' + id + '.js'; }))
-    .concat(['js/pcd-tokens.js', 'js/pcd-anchors.js', 'js/pcd-core.js', 'js/pcd-engine.js', 'js/pcd-layout.js', 'js/pcd-host.js',
-      'js/pcd-bleed.js', 'js/pcd-ascii.js', 'js/pcd-greet.js', 'canvas/dash.js']);
+    .concat(['js/pcd-tokens.js', 'js/pcd-anchors.js', 'js/pcd-core.js', 'js/pcd-engine.js', 'js/pcd-host.js',
+      'js/pcd-ascii.js', 'js/pcd-greet.js', 'canvas/room.js', 'canvas/dash.js']);
   /** Left alone: sign-in, a quiz being taken, and the two teacher tools that are apps of their own. */
   var LEAVE_ALONE = ['/login*', '/courses/*/quizzes/*/take*', '/courses/*/gradebook*'];
 
