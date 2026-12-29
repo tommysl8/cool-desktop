@@ -1,7 +1,8 @@
 // Build plugin: the Chrome new tab extension, an unpacked MV3 package in dist/newtab/ (the folder you load with
 // "Load unpacked"; tools/install.mjs copies it to %LOCALAPPDATA%\PixelClockDesktop\chrome-newtab).
 //   manifest.json      src/newtab/manifest.json, checked: exactly the keys and permissions of MANIFEST_SPEC plus the
-//                      public "key", whose extension id must equal src/newtab/EXTENSION_ID.txt (tools/make-key.mjs)
+//                      public "key", whose extension id must equal src/newtab/EXTENSION_ID.txt (tools/make-key.mjs);
+//                      a "canvas" site in config/user.json joins host_permissions, so the look is on from the start
 //   newtab.html        src/newtab/newtab.html with the font preload, the stylesheets and the deferred scripts put in at
 //                      its <!-- PCD:PRELOAD -->, <!-- PCD:STYLES --> and <!-- PCD:SCRIPTS --> marks
 //   boot.js            the one blocking script, first in <head> (must stay under 2 KB)
@@ -15,6 +16,8 @@
 //                      before ntp-app.js
 //   css/*.css          the page's own styles after the shared ones: newtab.css, then the parts' sheets by name
 //                      (ntp-panel.css, ntp-term.css)
+//   sw.js, canvas/     the background worker and the pixel look for Canvas (js/ntp-canvas.js registers it for the one
+//                      site you allow; the new tab page never loads canvas/)
 //   icons/             the committed 16/32/48/128 px icons (tools/make-icons.mjs)
 // Script order (all defer): engine.js, pcd-hook.js, schedule.js, the themes (seasons, then holidays),
 // pcd-tokens.js, pcd-anchors.js, the shared scripts, pcd-config.js, the new tab's scripts, the terminal's,
@@ -33,32 +36,44 @@ export const ICON_SIZES = Object.freeze([16, 32, 48, 128]);
 export const BOOT_MAX_BYTES = 2048;
 export const FONT_FILE = 'CascadiaMono-wght.ttf';
 /** The new tab's own scripts in load order; ntp-app.js (the wiring) always runs last. */
-export const NEWTAB_SCRIPTS = Object.freeze(['ntp-settings.js', 'ntp-store.js', 'ntp-status.js', 'ntp-links.js', 'ntp-panel.js', 'ntp-app.js']);
+export const NEWTAB_SCRIPTS = Object.freeze(['ntp-settings.js', 'ntp-store.js', 'ntp-status.js', 'ntp-links.js', 'ntp-canvas.js', 'ntp-panel.js', 'ntp-app.js']);
 /** The terminal's own scripts (js/term/) in load order, after its libraries (js/term/lib/*.js by name). */
 export const TERM_SCRIPTS = Object.freeze(['term-commands.js', 'term-url.js', 'term-shell.js', 'term-ui.js']);
 export const CONFIG_SCRIPT = 'pcd-config.js';
+/** The background worker, and the pixel look for Canvas (canvas/): what js/ntp-canvas.js registers for one site. */
+export const WORKER = 'sw.js';
+export const CANVAS_FILES = Object.freeze(['boot.js', 'canvas.css', 'ink.js', 'dash.js']);
 
 /** The manifest: these keys and values exactly, plus "description" (text) and "key" (the public key). */
 export const MANIFEST_SPEC = Object.freeze({
   manifest_version: 3,
   name: 'PixelClock Desktop',
-  version: '1.0.0',
+  version: '1.1.0',
   icons: { 16: 'icons/icon16.png', 32: 'icons/icon32.png', 48: 'icons/icon48.png', 128: 'icons/icon128.png' },
   chrome_url_overrides: { newtab: 'newtab.html' },
-  permissions: ['storage', 'search'],
+  permissions: ['storage', 'search', 'scripting'],
   optional_permissions: ['topSites'],
   host_permissions: ['http://pixelclock.local/*'],
+  // the pixel look for Canvas without a site in the config: asked for one at a time, from a click in the settings
+  optional_host_permissions: ['https://*/*'],
+  background: { service_worker: 'sw.js' },
+  minimum_chrome_version: '120',
 });
 export const MANIFEST_KEYS = Object.freeze([...Object.keys(MANIFEST_SPEC), 'description', 'key']);
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Problems with a manifest object ([] = exactly MANIFEST_SPEC with a valid public key). */
-export function checkManifest(m) {
+/** host_permissions of a build: the spec's, plus the Canvas site config/user.json names (none in the source). */
+export function hostPermissions(canvas) {
+  return [...MANIFEST_SPEC.host_permissions, ...(canvas ? [`https://${canvas}/*`] : [])];
+}
+
+/** Problems with a manifest object ([] = exactly MANIFEST_SPEC with a valid public key); canvas: the config's site. */
+export function checkManifest(m, canvas = '') {
   const problems = [];
   if (!m || typeof m !== 'object' || Array.isArray(m)) return ['the manifest must be a JSON object'];
   for (const k of Object.keys(m)) if (!MANIFEST_KEYS.includes(k)) problems.push(`key "${k}" is not allowed (allowed: ${MANIFEST_KEYS.join(', ')})`);
-  for (const [k, v] of Object.entries(MANIFEST_SPEC)) {
+  for (const [k, v] of Object.entries({ ...MANIFEST_SPEC, host_permissions: hostPermissions(canvas) })) {
     if (!(k in m)) problems.push(`"${k}" is missing`);
     else if (!sameJson(m[k], v)) problems.push(`"${k}" must be ${JSON.stringify(v)} (got ${JSON.stringify(m[k])})`);
   }
@@ -156,7 +171,7 @@ export async function build(ctx) {
   const config = configScript(path.join(jsDir, 'ntp-settings.js'), ctx.config);
 
   ctx.clean(OUT);
-  ctx.writeJson(`${OUT}/manifest.json`, manifest);
+  ctx.writeJson(`${OUT}/manifest.json`, { ...manifest, host_permissions: hostPermissions(ctx.config.canvas) });
   ctx.write(`${OUT}/boot.js`, boot);
   const vendor = ctx.copyVendor(`${OUT}/js/pixelclock`);
   if (vendor.files.includes('screens.js')) throw new Error('screens.js must not ship in the new tab (pages show no system screen)');
@@ -164,6 +179,8 @@ export async function build(ctx) {
   ctx.write(`${OUT}/js/${CONFIG_SCRIPT}`, config);
   for (const name of own) ctx.write(`${OUT}/js/${name}`, fs.readFileSync(path.join(jsDir, name), 'utf8'));
   for (const name of ownCss) ctx.write(`${OUT}/css/${name}`, fs.readFileSync(path.join(cssDir, name), 'utf8'));
+  ctx.write(`${OUT}/${WORKER}`, fs.readFileSync(path.join(src, WORKER), 'utf8'));
+  for (const name of CANVAS_FILES) ctx.write(`${OUT}/canvas/${name}`, fs.readFileSync(path.join(src, 'canvas', name), 'utf8'));
   for (const s of ICON_SIZES) ctx.copyFile(path.join(src, 'icons', `icon${s}.png`), `${OUT}/icons/icon${s}.png`);
 
   const scripts = [

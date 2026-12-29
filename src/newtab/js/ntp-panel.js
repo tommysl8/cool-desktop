@@ -9,6 +9,8 @@
  * the storage event in preview) arrive through store.subscribe and update the controls live, except a text field
  * being typed in or a shortcut list being edited. "top sites" asks for the optional topSites permission from the click
  * itself; refused -> it stays on "custom".
+ * "canvas" works the same way: ticking it asks chrome for the one site in "address" (guessed from your links, or typed),
+ * and it is only on once chrome said yes (opts.canvasAccess stands in for chrome in the tests).
  * Keys: Tab / Shift+Tab or Up / Down move between rows; Left / Right change a radio; Space toggles a checkbox; Enter
  * presses a button; Esc or [ done ] closes and gives the focus back to the opener. No key leaves the sheet (keydown
  * never bubbles out), so the page's keys (the terminal's type-anywhere) stay quiet while it is open.
@@ -123,6 +125,13 @@
     unknownTheme: ' (not in this build)',
     topSitesRefused: 'top sites need the permission; still showing my links',
     topSitesUnavailable: 'top sites work in the installed extension only',
+    canvasAsk: 'type your canvas address, then press enter',
+    canvasWait: 'chrome is asking now: click allow in its box',
+    canvasOn: 'on. have a look at canvas',
+    canvasOff: 'off. reload canvas for the plain one',
+    canvasRefused: 'chrome needs your ok for that site; tick it again',
+    canvasHere: 'not allowed on this computer yet; tick it again',
+    canvasUnavailable: 'reload the extension at chrome://extensions first',
     shortcutsInvalid: 'fix the marked link to save the list',
     alsoCommand: '"%s" is also a command: type its number to open it',
     saving: 'saving',
@@ -153,7 +162,9 @@
       shortcutsMode: { label: 'links', options: { custom: 'my links', top: 'top sites' } },
       shortcuts: { label: 'my links', sub: 'yes' },
       clockStatus: { label: 'pixelclock', text: 'show my clock\'s alarms' },
-      focusTerminal: { label: 'terminal', text: 'focus on open' }
+      focusTerminal: { label: 'terminal', text: 'focus on open' },
+      canvas: { label: 'canvas', text: 'the pixel look there too' },
+      canvasSite: { label: 'address', sub: 'yes', placeholder: 'canvas.example.edu' }
     }
   };
   /** The frame's line glyphs: rounded corners, the box lines. */
@@ -496,6 +507,11 @@
     var type = null; // setRect's { fontPx, cell }, or null: the page's own font
     var geo = null; // the last layout, in cells: { cols, rows, cw, ch, ls, x, y, gap, pad, lines, groups, frame }
     var syncWords = null; // the words on the bottom border
+    var site = o.canvasAccess || (PCD.canvas ? PCD.canvas.access(win.chrome) : null); // chrome's ok for the Canvas site
+    var canvasWants = false; // canvas is ticked and waits for an address
+    var canvasAsking = false; // chrome's box is open and not answered
+    var canvasAsks = 0; // how often chrome was asked: only the last answer counts, unless it is a yes
+    var canvasHere = true; // false: the settings say on, but chrome was never asked on this computer
     var surpriseFrom = null; // the stored theme (raw) while the select shows this tab's surprise line, else null
 
     // ---- building
@@ -926,6 +942,7 @@
         else box.removeAttribute('data-disabled');
       }
       if (refs.shortcuts) refs.shortcuts.row.hidden = s.shortcutsMode === 'top';
+      if (refs.canvasSite) refs.canvasSite.row.hidden = !(s.canvas || canvasWants);
     }
 
     function renderValues(s, source) {
@@ -946,7 +963,7 @@
         if (f.kind === 'radio') {
           ref.inputs.forEach(function (i) { i.checked = i.value === raw; });
         } else if (f.kind === 'check') {
-          ref.inputs[0].checked = raw === true;
+          ref.inputs[0].checked = f.key === 'canvas' ? (canvasWants && !canvasAsking) || (raw === true && canvasHere) : raw === true;
         } else if (f.kind === 'select') {
           if (f.key === 'theme' && surpriseFrom !== null) {
             // this tab's surprise line stays while the stored theme is the one it was shown over
@@ -965,7 +982,7 @@
     /** Text typed but not committed yet (the sheet closes, the page hides): store it when it is valid. */
     function commitTyped() {
       list.forEach(function (f) {
-        if (f.kind !== 'text') return;
+        if (f.kind !== 'text' || f.key === 'canvasSite') return; // a Canvas address counts once chrome allowed it
         var v = toValue(f, refs[f.key].inputs[0].value);
         var r = S.validate(f.key, v);
         if (r.ok && !S.equal(r.value, current[f.key])) commit(f.key, v);
@@ -1012,6 +1029,81 @@
         }
       };
       Promise.resolve(p).then(done, function () { done(false); });
+    }
+
+    // ---- the pixel look on Canvas: one site, and only after chrome asked about it
+
+    /** The tick. On: the address in the settings, else a Canvas link of yours, else ask for one. */
+    function turnCanvas(on) {
+      canvasWants = false;
+      if (!on) {
+        var was = current.canvasSite;
+        commit('canvas', false);
+        flush(); // at once: the next canvas page should already know
+        note('canvas', copy.canvasOff, 'info');
+        if (site && was) site.drop(was);
+        return;
+      }
+      var h = current.canvasSite || (PCD.canvas ? PCD.canvas.guess(current.shortcuts) : '');
+      if (h) {
+        allowCanvas(h);
+        return;
+      }
+      canvasWants = true;
+      renderValues(current, 'canvas');
+      note('canvas', copy.canvasAsk, 'info');
+      relayout();
+      refs.canvasSite.inputs[0].focus();
+    }
+
+    /** Ask chrome inside this click or key press; the settings change only once it said yes. */
+    function allowCanvas(h) {
+      var mine = ++canvasAsks;
+      var answer = site ? site.ask(h) : null;
+      canvasAsking = true; // its box can sit there unseen: say so, and leave the tick off until it is answered
+      renderValues(current, 'canvas');
+      note('canvas', copy.canvasWait, 'info');
+      relayout();
+      Promise.resolve(answer).then(function (ok) {
+        if (destroyed || (ok !== true && mine !== canvasAsks)) return;
+        canvasAsking = false;
+        if (ok === true) {
+          canvasWants = false;
+          canvasHere = true;
+          commit('canvasSite', h);
+          commit('canvas', true);
+          flush();
+          renderValues(store.get(), 'canvas');
+          refs.canvasSite.inputs[0].value = h; // the plain host name, also while the field has the focus
+          note('canvas', copy.canvasOn, 'info');
+        } else {
+          canvasWants = false;
+          renderValues(current, 'refused');
+          note('canvas', ok === null ? copy.canvasUnavailable : copy.canvasRefused, 'info');
+        }
+        relayout();
+      });
+    }
+
+    function typedCanvas(value) {
+      var r = S.validate('canvasSite', value);
+      note('canvasSite', r.ok ? '' : r.error, 'error');
+      if (!r.ok) return;
+      if (r.value && (canvasWants || current.canvas)) allowCanvas(r.value);
+      else if (!r.value && current.canvas) turnCanvas(false);
+      else commit('canvasSite', r.value);
+    }
+
+    /** Settings travel with chrome sync; chrome's ok for a site does not. */
+    function checkCanvas() {
+      if (!site || !current.canvas || !current.canvasSite) return;
+      site.has(current.canvasSite).then(function (ok) {
+        if (destroyed || !isOpen()) return;
+        canvasHere = ok !== false;
+        if (canvasHere) return;
+        renderValues(current, 'canvas');
+        note('canvas', copy.canvasHere, 'info');
+      });
     }
 
     // ---- moving between rows with Up and Down
@@ -1081,6 +1173,14 @@
       var value = toValue(f, f.kind === 'check' ? e.target.checked : e.target.value);
       if (f.key === 'shortcutsMode' && value === 'top' && current.shortcutsMode !== 'top') {
         chooseTop();
+        return;
+      }
+      if (f.key === 'canvas') {
+        turnCanvas(value);
+        return;
+      }
+      if (f.key === 'canvasSite') {
+        typedCanvas(value);
         return;
       }
       if (f.key === 'shortcutsMode') note('shortcutsMode', '');
@@ -1195,6 +1295,8 @@
         try { autoLabel = str(o.autoName()).toLowerCase() || null; } catch (e) { autoLabel = null; }
       }
       Object.keys(refs).forEach(function (k) { note(k, ''); });
+      canvasWants = false;
+      canvasHere = true;
       renderShortcuts(current.shortcuts);
       setEditor(false);
       dropSurprise();
@@ -1211,6 +1313,7 @@
       }
       layout(); // on the grid before the first paint of the open sheet
       focusFirst();
+      checkCanvas();
       toggled(true, opener || null);
     }
 

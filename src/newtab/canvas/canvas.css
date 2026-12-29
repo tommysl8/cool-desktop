@@ -1,0 +1,240 @@
+/* PixelClock Desktop on Canvas: the clock's palette and type on Canvas's own parts. Everything hangs off one attribute
+ * on <html> (canvas/boot.js), so the look goes on and off at once, and only on screen: printing stays black on white.
+ * A teacher's own pages (.user_content) keep Canvas's reading font. Square corners, 1px lines, no shadows. */
+@media screen {
+html[data-pcd-canvas] {
+  color-scheme: dark;
+  --p-bg: #141016;
+  --p-panel: #1d181f;
+  --p-field: #2a2229;
+  --p-line: #3a3138;
+  --p-edge: #6b5c66;
+  --p-text: #ece4d8;
+  --p-muted: #a99d91;
+  --p-accent: #ff9a3c;
+  --p-frame: #9a6a40;
+  --p-link: #f6bc82;
+  --p-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  background: var(--p-bg);
+  scrollbar-color: var(--p-line) var(--p-bg);
+
+  /* Canvas's own colours. Set on <body>, so <html> still has the school's own ones for ink.js to read. */
+  & body {
+    --ic-brand-primary: #ff9a3c;
+    --ic-brand-primary-darkened-5: #ff9a3c;
+    --ic-brand-primary-darkened-10: #f08c30;
+    --ic-brand-primary-darkened-15: #e08028;
+    --ic-brand-primary-lightened-5: #ffa552;
+    --ic-brand-primary-lightened-10: #ffb067;
+    --ic-brand-primary-lightened-15: #ffbb7c;
+    --ic-brand-button--primary-bgd: #ff9a3c;
+    --ic-brand-button--primary-bgd-darkened-5: #ffa552;
+    --ic-brand-button--primary-bgd-darkened-15: #e08028;
+    --ic-brand-button--primary-text: #141016;
+    --ic-brand-button--secondary-bgd: #2a2229;
+    --ic-brand-button--secondary-bgd-darkened-5: #3a3138;
+    --ic-brand-button--secondary-bgd-darkened-15: #3a3138;
+    --ic-brand-button--secondary-text: #ece4d8;
+    --ic-brand-font-color-dark: #ece4d8;
+    --ic-brand-font-color-dark-lightened-15: #c9beb2;
+    --ic-brand-font-color-dark-lightened-28: #a99d91;
+    --ic-link-color: #f6bc82;
+    --ic-link-color-darkened-10: #ffd0a0;
+    --ic-link-color-lightened-10: #ffd0a0;
+    --ic-brand-global-nav-bgd: #1d181f;
+    --ic-brand-global-nav-ic-icon-svg-fill: #a99d91;
+    --ic-brand-global-nav-ic-icon-svg-fill--active: #ff9a3c;
+    --ic-brand-global-nav-menu-item__text-color: #a99d91;
+    --ic-brand-global-nav-menu-item__text-color--active: #ece4d8;
+    --ic-brand-global-nav-avatar-border: #6b4428;
+    --ic-brand-global-nav-menu-item__badge-bgd: #ff9a3c;
+    --ic-brand-global-nav-menu-item__badge-bgd--active: #ff9a3c;
+    --ic-brand-global-nav-menu-item__badge-text: #141016;
+    --ic-brand-global-nav-menu-item__badge-text--active: #141016;
+    --ic-brand-watermark-opacity: 0;
+  }
+
+  & body { background: transparent !important; color: var(--p-text); }
+  & ::selection { background: #6b4428; color: var(--p-text); }
+
+  /* ---- type: the terminal's font everywhere except in what a teacher wrote, and in icons and maths */
+  & body, & body :not(.user_content, .user_content *, .message-content *, .MathJax, .MathJax *, .MathJax_Preview, .math_equation_latex,
+    [class*="icon-"], [class*="fa-"], .tox *, .ace_editor, .ace_editor *, svg, svg *) { font-family: var(--p-mono) !important; }
+  & :is(.user_content, .message-content) { font-family: LatoWeb, 'Lato Extended', Lato, 'Helvetica Neue', Helvetica, Arial, sans-serif !important; }
+  & h1, & h2, & h3, & h4 { color: var(--p-text); letter-spacing: 0; }
+  & :is(h1, h2, h3):not(.user_content *) { font-weight: 600; }
+  & h1:not(.user_content *) { font-size: 22px; line-height: 1.35; }
+  & #content :is(h2, .h2):not(.user_content *) { font-size: 17px; }
+  & #breadcrumbs, & #breadcrumbs *, & [class*="-breadcrumb"] * { font-size: 14px !important; }
+  & :is(.Button, .btn, .ui-button) { font-size: 13px; }
+  & :is(.ig-title, .ig-header-title, .ig-header .name, .ig-header .element_toggler) { font-size: 14px !important; }
+  & body :not(.user_content *) { text-shadow: none !important; }
+
+  /* ---- corners and shadows */
+  & :is(.Button, .btn, .ui-button, .ic-Input, .ig-row, .ig-header, .item-group-condensed, .item-group-container, .context_module, .alert, .pill,
+    .ui-dialog, .ui-menu, .ui-tooltip, .popover, .al-options, .ic-notification, .ic-flash-info, .ic-flash-success, .ic-flash-warning, .ic-flash-error,
+    .ic-DashboardCard, .ic-DashboardCard__header, .ic-DashboardCard__header_hero, .ic-DashboardCard__header_image, .menu-item__badge, .nav-badge,
+    .ic-unpublished, .header-bar, .ToDoSidebarItem, .ReactModal__Content, .ic-badge, pre, code, .ig-type-icon, .ui-datepicker, .assignment_group, textarea,
+    select, input:not([type=radio]), [class*="-view"]:not([class*="avatar"]), [class*="-baseButton__content"], [class*="-pill"], [class*="-tray"], [class*="-modal"],
+    [class*="-textInput"], [class*="-menu"], [class*="-billboard"], [class*="-alert"]) { border-radius: 0 !important; }
+  & :is(.Button, .btn, .ui-button, .ig-row, .item-group-condensed, .context_module, .ic-DashboardCard, .header-bar, textarea, select, input,
+    .ui-tabs-panel, .ic-app-header) { box-shadow: none !important; text-shadow: none !important; }
+  & :focus-visible { outline: 1px solid var(--p-accent) !important; outline-offset: 2px; }
+
+  /* ---- links */
+  & a:not(.Button, .btn, .ui-button, .user_content *) { text-decoration-color: var(--p-frame); }
+  & a:hover { color: #ffd0a0; }
+
+  /* ---- the main menu */
+  & .ic-app-header { background: var(--p-panel) !important; border-right: 1px solid var(--p-line); }
+  & .ic-app-header__menu-list-link { background: transparent !important; color: var(--p-muted); border: 0; }
+  & .ic-app-header__menu-list-link:is(:hover, :focus) { background: var(--p-field) !important; color: var(--p-text); }
+  & .ic-app-header__menu-list-item--active .ic-app-header__menu-list-link { background: var(--p-bg) !important; box-shadow: inset 3px 0 0 var(--p-accent) !important; }
+  & .ic-app-header__menu-list-link .menu-item__text { font-size: 11px; font-weight: 400; color: inherit; }
+  & .ic-app-header__menu-list-item--active .menu-item__text { color: var(--p-text); }
+  & .menu-item__badge { border: 0 !important; font-weight: 600; }
+  & .ic-app-header .ic-avatar { border-radius: 0 !important; }
+  & .ic-app-header .ic-avatar img { border-radius: 0 !important; }
+  & #mobile-header { background: var(--p-panel) !important; border-bottom: 1px solid var(--p-line); }
+
+  /* ---- the page around the content */
+  & :is(#application, #wrapper, #main, #not_right_side, #content-wrapper, #content, #right-side-wrapper, #left-side, .ic-Layout-body, .ic-app-main-content) { background: transparent !important; }
+  & .ic-app-nav-toggle-and-crumbs { border-bottom: 1px solid var(--p-line) !important; }
+  & #breadcrumbs { background: transparent !important; }
+  & #breadcrumbs li:last-of-type { color: var(--p-text); }
+  & .ic-Layout-watermark { display: none !important; }
+  & :is(.ic-app-footer, #footer) { background: transparent !important; border-color: var(--p-line) !important; }
+
+  /* ---- a course's menu */
+  & #section-tabs .section > a { color: var(--p-muted); border-left: 2px solid transparent; font-size: 13px; line-height: 1.35; padding-top: 7px; padding-bottom: 7px; }
+  & #section-tabs .section > a:hover { color: var(--p-text); background: var(--p-panel); text-decoration: none; }
+  & #section-tabs .section > a.active { color: var(--p-text) !important; background: transparent !important; border-left-color: var(--p-accent) !important; }
+  & #section-tabs .section > a.active::before { display: none; }
+  & #section-tabs-header-subtitle { color: #978d83; }
+  & #section-tabs .nav-badge { background: var(--p-accent) !important; color: var(--p-bg) !important; }
+
+  /* ---- buttons and fields */
+  & :is(.Button, .btn, .ui-button) { background: var(--p-field) !important; color: var(--p-text) !important; border: 1px solid var(--p-line) !important; }
+  & :is(.Button, .btn, .ui-button):is(:hover, .active, .ui-state-hover) { border-color: var(--p-frame) !important; background: var(--p-line) !important; }
+  & :is(.Button--primary, .btn-primary, .Button--success, .btn-success) { background: var(--p-accent) !important; color: var(--p-bg) !important; border-color: var(--p-accent) !important; font-weight: 600; }
+  & :is(.Button--primary, .btn-primary, .Button--success, .btn-success):hover { background: #ffb067 !important; border-color: #ffb067 !important; }
+  & :is(.Button--danger, .btn-danger) { background: #4a1f22 !important; border-color: #8a3a3e !important; color: #ffc9c4 !important; }
+  & :is(.Button--link, .btn-link, .Button--icon-action, .al-trigger-gray) { background: transparent !important; border-color: transparent !important; color: var(--p-link) !important; }
+  & :is(input:not([type=checkbox], [type=radio], [type=submit], [type=button], [type=range], [type=color], [type=file], [type=image]), textarea, select):not(.user_content *) {
+    background-color: var(--p-field) !important; color: var(--p-text) !important; border-color: var(--p-edge) !important; }
+  & :is([class*="textInput__facade"], [class*="textArea__layout"], [class*="numberInput__container"]) { background: var(--p-field) !important; border-color: var(--p-edge) !important; }
+  & :is([class*="textInput__facade"], [class*="numberInput__container"]) input { background: transparent !important; min-width: 0; font-size: 14px !important; }
+  & :is([class*="textInput__layout"], [class*="textInput__inputLayout"]) { flex-wrap: nowrap !important; min-width: 0; }
+  & :is(input, textarea)::placeholder { color: #978d83 !important; opacity: 1; }
+  & :is(input, select, textarea)[disabled] { opacity: 0.6; }
+
+  /* ---- lists, modules, tables */
+  & .item-group-condensed { background: transparent !important; border: 0 !important; padding-top: 0 !important; }
+  & :is(.item-group-condensed .ig-header, .ig-header) { background: var(--p-panel) !important; border-color: var(--p-line) !important; }
+  & .context_module { background: transparent !important; border-color: var(--p-line) !important; }
+  & .ig-list .ig-row { background: var(--p-bg) !important; border-color: var(--p-line) !important; }
+  & .ig-list .ig-row:is(:hover, :focus-within) { background: var(--p-panel) !important; }
+  & .ig-list .ig-row a.ig-title, & .ig-list .ig-row .ig-title { color: var(--p-text) !important; font-weight: 600; }
+  & .ig-list .ig-row a.ig-title:hover { color: var(--p-link) !important; }
+  & .ig-list .ig-row :is(.ig-details, .ig-details *) { color: var(--p-muted) !important; }
+  & .ig-row.ig-published::before { background: #6f9a5a !important; }
+  & table.ic-Table :is(th, td), & table.summary :is(th, td), & .user_content table :is(th, td) { border-color: var(--p-line) !important; }
+  & :is(.ic-Table--striped tbody tr:nth-child(odd), .ic-Table--hover-row tbody tr:hover, #grades_summary tr:hover td) { background: var(--p-panel) !important; }
+  & .header-bar { background: transparent !important; border-color: var(--p-line) !important; }
+  & hr { border-color: var(--p-line) !important; }
+
+  /* ---- things that float */
+  & :is(.ui-dialog, .ui-menu, .ui-tooltip, .popover, .al-options, .ui-datepicker, .ReactModal__Content, .ui-kyle-menu) {
+    background: var(--p-panel) !important; color: var(--p-text); border: 1px solid var(--p-frame) !important; box-shadow: none !important; }
+  & :is(.ui-widget-content, .ui-widget-header, .ui-dialog-titlebar, .form-dialog .form-controls, .ReactModal__Header, .ReactModal__Body, .ReactModal__Footer) {
+    background: transparent !important; color: var(--p-text) !important; border-color: var(--p-line) !important; }
+  & .ui-widget-overlay { background: #0a080b !important; opacity: 0.75 !important; }
+  & :is(.ui-menu, .al-options) :is(a, .ui-menu-item):is(:hover, :focus, .ui-state-focus) { background: var(--p-field) !important; color: var(--p-text) !important; }
+  & .ui-tabs .ui-tabs-nav li { background: transparent !important; border-color: transparent !important; }
+  & .ui-tabs .ui-tabs-nav li.ui-tabs-active { background: var(--p-bg) !important; border-color: var(--p-line) !important; }
+  & .ui-tabs .ui-tabs-panel { background: transparent !important; border-color: var(--p-line) !important; }
+
+  /* ---- the small calendar beside a syllabus */
+  & .mini_calendar { border-color: var(--p-line) !important; }
+  & .mini_calendar :is(td, th, .day) { background: transparent !important; border-color: var(--p-line) !important; }
+  & .mini_calendar .day.today .day_number, & .mini_calendar .today .day_number { background: var(--p-accent) !important; color: var(--p-bg) !important; border-radius: 0 !important; }
+
+  /* ---- what a teacher wrote, embedded pages, pictures */
+  & .user_content { line-height: 1.6; font-size: 16px; }
+  & .user_content img:not(.equation_image, [src*="/equation_images/"]) { background: var(--p-text); }
+  & :is(img.equation_image, img[src*="/equation_images/"]) { filter: invert(0.9) hue-rotate(180deg); background: transparent !important; }
+  & iframe { background: #fff; color-scheme: light; }
+  & :is(code, pre):not(.pcd-own) { background: var(--p-field) !important; color: var(--p-text) !important; border-color: var(--p-line) !important; }
+}
+
+/* ---------------------------------------------------------------------------------------------- the dashboard */
+
+/* the clock's scene behind the whole page, as on the new tab */
+#pcd-scene { display: none; }
+html[data-pcd-canvas="dash"] #pcd-scene { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #141016; contain: strict; }
+
+#pcd-hero { display: none; }
+html[data-pcd-canvas] #pcd-hero { display: block; position: relative; margin: 20px 0 34px; padding: 0; color: #ece4d8; max-width: 620px;
+  font: 14px/1.6 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; }
+#pcd-hero canvas { display: block; image-rendering: pixelated; margin: 0 0 18px; }
+#pcd-hero .pcd-hi { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; }
+#pcd-hero .pcd-day { margin: 0; color: #a99d91; }
+#pcd-hero .pcd-due { list-style: none; margin: 16px 0 0; padding: 0; }
+#pcd-hero .pcd-due li { display: flex; gap: 2ch; margin: 0; padding: 0; line-height: 1.75; }
+#pcd-hero .pcd-when { flex: 0 0 auto; min-width: 17ch; color: #a99d91; }
+#pcd-hero .pcd-soon .pcd-when { color: #ff9a3c; }
+#pcd-hero .pcd-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pcd-hero .pcd-what a { color: #ece4d8; text-decoration: none; }
+#pcd-hero .pcd-what a:hover { color: #f6bc82; text-decoration: underline; text-decoration-color: #9a6a40; text-underline-offset: 3px; }
+#pcd-hero .pcd-from { color: #a99d91; }
+#pcd-hero .pcd-none { margin: 16px 0 0; color: #a99d91; }
+
+html[data-pcd-canvas="dash"] {
+  & .ic-Dashboard-header__layout { position: static !important; background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 0 12px !important; box-shadow: none !important; }
+  & .ic-Dashboard-header__title { font-size: 14px !important; font-weight: 400 !important; color: #a99d91 !important; text-transform: lowercase; }
+  & #dashboard-planner:not(:empty), & #dashboard-activity:not(:empty) { background: #141016 !important; border: 1px solid #3a3138; padding: 12px 18px; }
+  & #right-side:not(:empty) { background: #1d181f !important; border: 1px solid #3a3138; padding: 14px 16px; margin-top: 20px; }
+  & #right-side :is(h2, .h2) { border-color: #3a3138 !important; font-size: 13px; text-transform: lowercase; }
+
+  /* cards: 256 px of art is the 64 px scene at exactly 4x, so every pixel stays square at any zoom of a quarter */
+  & .ic-DashboardCard { box-sizing: content-box !important; width: 256px !important; margin: 0 !important; background: #1d181f !important; border: 1px solid #3a3138 !important; overflow: hidden; }
+  & .ic-DashboardCard__box { padding: 0 !important; }
+  & .ic-DashboardCard__box__container { display: flex; flex-wrap: wrap; gap: 22px; margin: 0 !important; }
+  & .ic-DashboardCard:is(:hover, :focus-within) { border-color: #9a6a40 !important; }
+  & .ic-DashboardCard__header { background: transparent !important; }
+  & .ic-DashboardCard__header_image { background-image: none !important; background: transparent !important; }
+  & .ic-DashboardCard__header_hero { position: relative; height: 164px !important; opacity: 1 !important; overflow: hidden; }
+  & .ic-DashboardCard__header_content { background: transparent !important; padding: 12px 14px 8px !important; }
+  & .ic-DashboardCard__header-title { font-size: 14px !important; line-height: 1.4 !important; }
+  & .ic-DashboardCard__header-title span { color: #ece4d8 !important; }
+  & .ic-DashboardCard__link:hover { text-decoration: none; }
+  & .ic-DashboardCard__link:hover .ic-DashboardCard__header-title span { color: #f6bc82 !important; }
+  & :is(.ic-DashboardCard__header-subtitle, .ic-DashboardCard__header-term) { color: #a99d91 !important; font-size: 12px !important; }
+  & :is(.ic-DashboardCard__header-button-bg, .ic-DashboardCard__header-button) { top: 8px !important; right: 8px !important; width: 28px !important; height: 26px !important; min-width: 0 !important; padding: 0 !important; border-radius: 0 !important; }
+  & .ic-DashboardCard__header-button-bg { background: #141016 !important; opacity: 0.85 !important; }
+  & .ic-DashboardCard__header-button { background: transparent !important; border: 0 !important; color: #ece4d8 !important; line-height: 26px; }
+  & .ic-DashboardCard__action-container { background: transparent !important; }
+  & .ic-DashboardCard__action { color: #a99d91 !important; }
+  & .ic-DashboardCard__action:hover { color: #ff9a3c !important; }
+}
+.pcd-art { display: none; }
+html[data-pcd-canvas] .pcd-art { display: block; position: absolute; left: 0; top: 0; width: 256px; height: 160px; image-rendering: pixelated; }
+.pcd-next { display: none; }
+html[data-pcd-canvas] .pcd-next { display: block; position: absolute; left: 8px; bottom: 12px; width: 26px; height: 24px; margin: 0; padding: 0; opacity: 0;
+  background: #141016 !important; color: #ece4d8 !important; border: 1px solid #3a3138; font: 14px/22px 'Cascadia Mono', Consolas, monospace; text-align: center; cursor: pointer; }
+html[data-pcd-canvas] .ic-DashboardCard:is(:hover, :focus-within) .pcd-next { opacity: 1; }
+html[data-pcd-canvas] .pcd-next:hover { color: #ff9a3c !important; border-color: #9a6a40; }
+
+/* ------------------------------------------------------------------------------- a course: its scene as a postcard */
+#pcd-card { display: none; }
+html[data-pcd-canvas] #pcd-card { display: block; width: 156px; height: 90px; margin: 0 0 16px; outline: 1px solid #3a3138; line-height: 0; overflow: hidden; }
+#pcd-card canvas { display: block; width: 156px; height: 90px; image-rendering: pixelated; }
+}
+/* the "pixel" button at the end of the main menu (in a corner when Canvas has its newer menu), in both looks */
+#pcd-toggle button { width: 100%; border: 0; background: transparent; cursor: pointer; font: inherit; }
+#pcd-toggle svg { shape-rendering: crispEdges; }
+#pcd-toggle.pcd-corner { position: fixed; right: 12px; bottom: 12px; z-index: 50; }
+#pcd-toggle.pcd-corner button { width: auto; padding: 3px 10px; background: #141016; color: #a99d91; border: 1px solid #3a3138; font: 12px/1.5 'Cascadia Mono', Consolas, monospace; }
+#pcd-toggle.pcd-corner button:hover { color: #ece4d8; border-color: #9a6a40; }
+#pcd-toggle.pcd-corner .menu-item-icon-container { display: none; }

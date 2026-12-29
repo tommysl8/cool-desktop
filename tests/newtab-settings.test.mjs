@@ -49,7 +49,7 @@ const PORTLAND = Object.freeze({
 });
 
 const NEWTAB_KEYS = ['clock24', 'city', 'units', 'sunTimes', 'weather', 'weatherFx', 'theme', 'reducedMotion', 'performance',
-  'shortcutsMode', 'shortcuts', 'clockStatus', 'focusTerminal'];
+  'shortcutsMode', 'shortcuts', 'clockStatus', 'focusTerminal', 'canvas', 'canvasSite'];
 const WALLPAPER_KEYS = ['theme', 'shakeHourly', 'clock24', 'city', 'units', 'sunTimes', 'weather', 'weatherFx', 'reducedMotion',
   'performance', 'taskbarSpace', 'debugOverlay'];
 const STILL_KEYS = ['theme', 'clock24', 'units', 'city', 'sunTimes', 'weather', 'weatherFx', 'taskbarSpace'];
@@ -80,7 +80,7 @@ test('defaults come from the config; a missing or bad config field takes the bui
     clock24: true, city: 'Berlin', units: 'C', sunTimes: false, weather: true, weatherFx: true, theme: 'auto',
     reducedMotion: 'auto', performance: 'auto', shortcutsMode: 'custom',
     shortcuts: [{ label: 'wiki', url: 'https://www.wikipedia.org' }, { label: 'maps', url: 'https://www.openstreetmap.org' }],
-    clockStatus: true, focusTerminal: true,
+    clockStatus: true, focusTerminal: true, canvas: false, canvasSite: '',
   });
   const us = S.defaults(PORTLAND, { scope: 'newtab' });
   assert.equal(us.clock24, false, 'config clock "12h"');
@@ -96,7 +96,7 @@ test('defaults come from the config; a missing or bad config field takes the bui
     const f = S.defaults(cfg, { scope: 'newtab' });
     assert.deepEqual(f, {
       clock24: false, city: '', units: 'F', sunTimes: true, weather: true, weatherFx: true, theme: 'auto',
-      reducedMotion: 'auto', performance: 'auto', shortcutsMode: 'custom', shortcuts: [], clockStatus: true, focusTerminal: true,
+      reducedMotion: 'auto', performance: 'auto', shortcutsMode: 'custom', shortcuts: [], clockStatus: true, focusTerminal: true, canvas: false, canvasSite: '',
     }, JSON.stringify(cfg));
   }
   const bad = S.defaults({ units: 'K', clock: '13h', city: 42, shortcuts: 'x', sunTimes: 'maybe' }, { scope: 'wallpaper' });
@@ -405,6 +405,7 @@ test('worst case: every stored item stays under 4 KB and inside Chrome\'s sync q
   const worst = {
     clock24: true, city: '<'.repeat(S.CITY_MAX), units: 'C', sunTimes: false, weather: false, weatherFx: false, theme: 'thanksgiving',
     reducedMotion: 'off', performance: 'off', shortcutsMode: 'top', clockStatus: false, focusTerminal: false,
+    canvas: true, canvasSite: 'canvas.example.edu',
     shortcuts: Array.from({ length: S.SHORTCUTS_MAX }, (_, i) => ({ label: '<'.repeat(S.LABEL_MAX), url: longUrl(i) })),
   };
   const v = S.validate('shortcuts', worst.shortcuts);

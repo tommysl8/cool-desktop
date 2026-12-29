@@ -34,13 +34,13 @@ const NO_BROWSER = chrome.findBrowser() ? false : 'no Chrome or Edge installed';
 
 const MENU = [{ id: 'auto', name: 'Auto (by date)' }, { id: 'winter', name: 'Snowy hills' }, { id: 'autumn', name: 'Autumn forest' }];
 const CONFIG = { city: 'Berlin', units: 'C', clock: '12h', sunTimes: true, weather: true, shortcuts: [{ label: 'wiki', url: 'https://www.wikipedia.org' }] };
-const KIND = { bool: 'check', clock: 'radio', enum: 'radio', city: 'text', theme: 'select', shortcuts: 'shortcuts' };
+const KIND = { bool: 'check', clock: 'radio', enum: 'radio', city: 'text', theme: 'select', shortcuts: 'shortcuts', site: 'text' };
 
 test('fields: every new tab setting of the schema, in its order, with the control of its kind', () => {
   const f = P.fields(S, { themes: MENU });
   assert.deepEqual(f.map((x) => x.key), S.keys('newtab'));
   assert.deepEqual(f.map((x) => x.key), ['clock24', 'city', 'units', 'sunTimes', 'weather', 'weatherFx', 'theme',
-    'reducedMotion', 'performance', 'shortcutsMode', 'shortcuts', 'clockStatus', 'focusTerminal']);
+    'reducedMotion', 'performance', 'shortcutsMode', 'shortcuts', 'clockStatus', 'focusTerminal', 'canvas', 'canvasSite']);
   for (const x of f) {
     const d = S.spec(x.key);
     assert.equal(x.kind, KIND[d.kind], x.key);
@@ -51,7 +51,7 @@ test('fields: every new tab setting of the schema, in its order, with the contro
   const by = Object.fromEntries(f.map((x) => [x.key, x]));
   // the sheet's rows and words
   assert.deepEqual(f.map((x) => x.label), ['clock', 'city', 'units', 'sun times', 'weather', 'scene fx', 'theme', 'motion',
-    'performance', 'links', 'my links', 'pixelclock', 'terminal']);
+    'performance', 'links', 'my links', 'pixelclock', 'terminal', 'canvas', 'address']);
   assert.deepEqual(by.clock24.options, [{ value: false, raw: 'false', label: '12 h' }, { value: true, raw: 'true', label: '24 h' }]);
   assert.deepEqual(by.units.options.map((o) => o.label), ['°F', '°C']);
   assert.deepEqual(by.reducedMotion.options.map((o) => [o.value, o.label]), [['auto', 'auto'], ['on', 'less'], ['off', 'full']]);

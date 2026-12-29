@@ -389,9 +389,10 @@ test('docs: nothing personal (no user folder, user name, own city or own links)'
       const first = city.split(',')[0].trim();
       if (first.length >= 3) needles.push({ what: 'the configured city', re: wordRe(first) });
     }
-    // big sites and the words the terminal's own help uses (search google, youtube, github ...) are not personal
+    // big sites and the words the terminal's own help uses (search google, youtube, github ...) are not personal; nor is
+    // canvas, the product the look is for (the rest of a school's address still counts)
     const generic = new Set(['www', 'com', 'org', 'net', 'edu', 'gov', 'io', 'app', 'dev', 'co', 'uk', 'de', 'html', 'http', 'https', 'index',
-      'google', 'youtube', 'github', 'wikipedia', 'openstreetmap']);
+      'google', 'youtube', 'github', 'wikipedia', 'openstreetmap', 'canvas']);
     if (TERMINAL) for (const def of TERMINAL.mod.BUILTINS) for (const w of `${def.help || ''} ${def.usage || ''}`.toLowerCase().split(/[^a-z0-9]+/)) generic.add(w);
     const exampleLabels = new Set((EXAMPLE.shortcuts || []).map((s) => lc(s.label)));
     (Array.isArray(OWN.shortcuts) ? OWN.shortcuts : []).forEach((s, i) => {
@@ -771,6 +772,7 @@ function classify(span, d) {
     ['saved to', () => readText('src/still/pcd-still.mjs').includes('say(`saved to ')], ['SUCCESS:', () => true], ['--dry-run', () => install.parseArgs(['--dry-run']).dryRun === true],
     ['conhost.exe --headless', () => /conhost\.exe/.test(readText('src/still/run-hidden.js') + readText('src/still/lib/task.mjs'))],
     ['true', () => true], ['false', () => true], ['&', () => true], ['example.com', () => true],
+    ['on. have a look at canvas', () => PANEL.COPY.canvasOn === 'on. have a look at canvas'],
   ]);
   if (LITERALS.has(s)) {
     assert.ok(LITERALS.get(s)(), `${where}: ${s}`);
@@ -782,7 +784,7 @@ function classify(span, d) {
     const v = s.slice(1, -1);
     const exampleValues = Object.values(EXAMPLE).filter((x) => typeof x === 'string');
     const accepted = (key) => cfgLib.validateConfig({ ...EXAMPLE, [key]: v }).length === 0;
-    assert.ok(exampleValues.includes(v) || ['city', 'units', 'clock'].some((k) => accepted(k) && (k !== 'city' || /, [A-Z]{2}$/.test(v))), `${where}: ${s} is not a value the config takes`);
+    assert.ok(exampleValues.includes(v) || ['city', 'units', 'clock', 'canvas'].some((k) => accepted(k) && (k !== 'city' || /, [A-Z]{2}$/.test(v))), `${where}: ${s} is not a value the config takes`);
     return;
   }
   if (/^\{ "label"/.test(s)) {
@@ -959,7 +961,7 @@ function fakePlan() {
 test('INSTALL and UNINSTALL: every bold label is the code\'s own or one of the few screen labels of Chrome, Lively and Windows', () => {
   const SCREEN = new Set([
     // Chrome
-    'Developer mode', 'Load unpacked', 'Select Folder', 'Keep it', 'Reload', 'Remove', 'Errors',
+    'Allow', 'Developer mode', 'Load unpacked', 'Select Folder', 'Keep it', 'Reload', 'Remove', 'Errors',
     // Lively
     'Lively Wallpaper', 'Add Wallpaper', 'Browse', 'Customise', 'Settings', 'Performance', 'Applications fullscreen', 'When on Battery Saver',
     'Pause', 'Wallpaper', 'Wallpaper input', 'Off', 'Delete', 'Exit',
@@ -976,6 +978,7 @@ test('INSTALL and UNINSTALL: every bold label is the code\'s own or one of the f
     for (const o of Object.values(r.options || {})) CODE.add(o);
   }
   for (const k of ['title', 'done']) if (PANEL.COPY && typeof PANEL.COPY[k] === 'string') CODE.add(PANEL.COPY[k]);
+  if (/'Pixel'/.test(readText('src/newtab/canvas/dash.js'))) CODE.add('Pixel'); // the button in Canvas's side menu
   for (const d of [docs['INSTALL.md'], docs['UNINSTALL.md']]) {
     for (const b of bolds(d.text)) assert.ok(CODE.has(b) || SCREEN.has(b), `${d.name}: **${b}** is not a known label`);
   }
@@ -991,4 +994,20 @@ test('UNINSTALL: one section per piece, the task removed with the installer\'s o
   assert.ok(t.includes(`\`${task.schtasksCommands('C:\\X\\still').remove}\``));
   assert.ok(t.includes(`**${MANIFEST.name}** card`) && t.includes(`**${LIVELY_INFO.Title}** tile`));
   assert.ok(t.includes(`**${install.FOLDER_NAME}**`));
+});
+
+test('README and PRIVACY: the look for Canvas is off until asked for, on one site, free, and says what it reads', () => {
+  const C = require(rel('src', 'newtab', 'js', 'ntp-canvas.js'));
+  assert.deepEqual(MANIFEST.optional_host_permissions, ['https://*/*'], 'asked for, never taken');
+  assert.ok(!('content_scripts' in MANIFEST), 'nothing runs on a site before you allow it');
+  const readme = flat(README());
+  const privacy = flat(docs['PRIVACY.md'].text);
+  for (const t of [readme, privacy]) assert.match(t, /sign-in page, a quiz you're taking and the gradebook/);
+  for (const s of C.scripts(C.EXAMPLE)) {
+    assert.deepEqual(s.matches, [`https://${C.EXAMPLE}/*`]);
+    for (const p of ['/login*', '/take*', '/gradebook*']) assert.ok(s.excludeMatches.some((x) => x.endsWith(p)), p);
+  }
+  assert.ok(readme.includes('All of it is free, every scene included.'));
+  assert.ok(privacy.includes("It's free, with no accounts, no ads and no analytics"));
+  assert.ok(privacy.includes('off until you turn it on') && privacy.includes('it runs nowhere else'));
 });

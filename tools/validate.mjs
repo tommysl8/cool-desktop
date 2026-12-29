@@ -6,9 +6,9 @@
 //   src / href / CSS url() reference exists inside its package folder; the font's licence beside every shipped font
 //   file; CSP lint of shipped .html/.js (inline script bodies, on*= attributes, javascript: URLs, remote scripts and
 //   stylesheets, eval, new Function, string timers, innerHTML/outerHTML/insertAdjacentHTML, document.write, remote
-//   import, importScripts); safe glyphs in PCD-authored text (vendor copies and licence texts exempt); a URL
-//   allowlist for shipped code (api.open-meteo.com, geocoding-api.open-meteo.com, the open-meteo.com credit link,
-//   pixelclock.local, the config shortcuts); config/user.json values; vendor/pixelclock/ against SYNC.json; every
+//   import, importScripts of anything but the package's own js/); safe glyphs in PCD-authored text (vendor copies and
+//   licence texts exempt); a URL allowlist for shipped code (api.open-meteo.com, geocoding-api.open-meteo.com, the
+//   open-meteo.com credit link, pixelclock.local, the config shortcuts); config/user.json values; vendor/pixelclock/ against SYNC.json; every
 //   dist copy of the engine byte identical to vendor; drift between vendor and the live clock repo (a WARN,
 //   read-only); the token contrast table when tools/lib/tokens.mjs provides contrastRows().
 // Then piece plugins tools/validate/<piece>.mjs: `export async function validate(vctx)` returning
@@ -142,7 +142,8 @@ export const JS_RULES = [
   [/\b(href|src|location)\s*=\s*['"`]\s*javascript:/i, 'javascript: URL'],
   [/\bimport\s*\(\s*['"`](https?:)?\/\//, 'remote import()'],
   [/\bfrom\s+['"`](https?:)?\/\//, 'remote import'],
-  [/\bimportScripts\s*\(/, 'importScripts'],
+  // a worker may load the package's own scripts, written out: 'js/name.js'
+  [/\bimportScripts\s*\((?!\s*'js\/[\w-]+\.js'(?:\s*,\s*'js\/[\w-]+\.js')*\s*\))/, 'importScripts'],
 ];
 
 /** CSP lint findings for one JS file (line numbers included). */
@@ -165,6 +166,7 @@ export function foreignUrls(text, allowed) {
     while ((m = re.exec(lineText))) {
       const url = m[0].replace(/[.,;:]+$/, '');
       if (NAMESPACE_URLS.some((ns) => url === ns || url.startsWith(ns + '"'))) continue;
+      if (url === 'https://*/*') continue; // a manifest's match pattern names no host; its own check says where it may stand
       let host = '';
       try { host = new URL(url).hostname.toLowerCase(); } catch { host = m[2].split(/[/:?#]/)[0].toLowerCase(); }
       if (/^wss?$/i.test(m[1]) || !allowed.includes(host)) out.push({ url, host, line: i + 1 });

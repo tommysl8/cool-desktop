@@ -209,13 +209,16 @@ test('CSP lint: every HTML and JS rule fires on its sample and stays quiet on th
     'javascript: URL': ["a.href = 'javascript:void(0)';", "a.href = '#';"],
     'remote import()': ["import('https://cdn.example/m.js');", "import('./m.js');"],
     'remote import': ["import x from 'https://cdn.example/m.js';", "import x from './m.js';"],
-    importScripts: ["importScripts('w.js');", 'postMessage(1);'],
+    importScripts: ["importScripts('https://cdn.example/w.js');", "importScripts('js/a.js', 'js/b-c.js');"],
   };
   assert.deepEqual(Object.keys(js).sort(), JS_RULES.map((r) => r[1]).sort(), 'one sample per rule');
   for (const [what, [bad, good]] of Object.entries(js)) {
     const found = lintJs(`var ok = 1;\n${bad}\n`);
     assert.deepEqual(found, [`${what} (line 2)`], what);
     assert.deepEqual(lintJs(good), [], `${what} (safe twin)`);
+  }
+  for (const s of ['importScripts(url);', "importScripts('w.js');", "importScripts('//cdn.example/w.js');", "importScripts('js/../../w.js');", "importScripts('js/a.js', url);", "importScripts('js/a.js' + url);"]) {
+    assert.deepEqual(lintJs(s), ['importScripts (line 1)'], s);
   }
 });
 
@@ -238,6 +241,8 @@ test('CSP lint, glyphs and URLs through runValidate: shipped code is checked, ve
   assert.equal(isVendorCopy('newtab/js/pixelclock/themes/autumn.js'), true);
   assert.equal(isVendorCopy('newtab/js/pcd-engine.js'), false);
   assert.deepEqual(foreignUrls('a "http://www.w3.org/2000/svg" b', []), []);
+  assert.deepEqual(foreignUrls('"https://*/*"', []), []);
+  assert.equal(foreignUrls('"https://*.example.com/*"', []).length, 1);
   assert.deepEqual(foreignUrls("x = 'https://evil.example/a.js'", ['open-meteo.com']).map((u) => u.host), ['evil.example']);
 });
 

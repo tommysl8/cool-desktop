@@ -93,12 +93,29 @@ The new tab's column ends in a small terminal. It has the keyboard as soon as th
 | Tab | completes the word; a faint preview shows what it would add |
 | Esc | clears the line, and on an empty line clears the screen |
 
+## Canvas too
+
+If your school uses Canvas, the new tab's look can move in there as well. Type `settings` in the terminal, tick
+**canvas** and give it your school's Canvas address. Chrome asks whether that one site is all right, and then:
+
+- the dashboard opens on the day's scene, with the big clock, a greeting and the next three things due;
+- every course gets a scene of its own, on its card and beside its pages; hover a card and press the little sun to
+  swap it for another one;
+- the rest of Canvas goes dark and warm, readable all the way through, and your teachers' own pages keep their font.
+
+Press **Pixel** in Canvas's side menu for the plain Canvas, and again to come back. The sign-in page, a quiz you're
+taking and the gradebook always stay plain, and so does anything you print.
+
+All of it is free, every scene included. There's nothing to unlock. (It isn't made by Instructure, the company behind
+Canvas, or connected to them.)
+
 ## Privacy
 
 On its own it only talks to Open-Meteo and, from the new tab, to your PixelClock on the local network
 (`http://pixelclock.local`). Open-Meteo gets your city's name, to find it, and then its coordinates, for the weather
 and the sunrise and sunset. Turn off both the weather and the real sunrise and sunset, and it asks Open-Meteo
-nothing. There are no accounts, no analytics and no fonts or scripts from the web. The new tab keeps its settings in
+nothing. With the Canvas look on, it also asks your own Canvas what's due, and keeps the answer on that page. There
+are no accounts, no analytics and no fonts or scripts from the web. The new tab keeps its settings in
 Chrome's synced storage, so with Chrome sync on they follow your Chrome profile.
 
 ## Build and test

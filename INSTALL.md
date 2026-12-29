@@ -41,6 +41,7 @@ What goes in `config\user.json` (strict JSON: double quotes, no comments):
 | `"units"` | `"C"` or `"F"` | `"C"` |
 | `"clock"` | `"24h"` or `"12h"` | `"24h"` |
 | `"shortcuts"` | your links, at most 9, each like `{ "label": "maps", "url": "https://www.openstreetmap.org" }`; in the new tab, type a link's number and press Enter to open it | wikipedia, maps, open-meteo |
+| `"canvas"` | your school's Canvas site for the matching look there, like `"canvas.example.edu"`; empty leaves it off | `""` |
 | `"sunTimes"` | follow the real sunrise and sunset | `true` |
 | `"weather"` | show the weather | `true` |
 | `"taskbarPx"` | room for the taskbar at the bottom of the wallpapers, in px; the text stays above it | `56` |
@@ -64,6 +65,19 @@ These are only the starting values. Later you change them in each piece: the new
 7. If Chrome asks to let the page look for devices on your local network, allow it. You see a line like
    `⌂ next alarm tomorrow 07:00 · work` under the date once your PixelClock answers. Without a clock, or if you block
    it, that line just stays hidden.
+
+### The look for Canvas
+
+This part is optional, for a school that uses Canvas. With your Canvas site as `"canvas"` in `config\user.json` it's
+on as soon as the extension loads, and there's nothing to do here. Without it, turn it on in the settings:
+
+1. Type `settings` and press Enter, then tick **canvas**. You see Chrome ask to allow your Canvas site when one of
+   your links is a Canvas address, or an **address** field when none is.
+2. If you see the field, paste your school's Canvas address and press Enter. You see Chrome ask about that site.
+3. Click **Allow** in Chrome's box. You see `on. have a look at canvas` under the tick.
+4. Go to Canvas. You see the scene, the clock and what's due next on the dashboard, and a scene on every course.
+5. To get the plain Canvas back for a while, click **Pixel** in its side menu. You see the usual colours; click it
+   again for the scenes. Unticking **canvas** in the settings turns it off for good.
 
 Good to know:
 

@@ -855,7 +855,7 @@ async function sheetSection(ctx) {
     frame[frame.length - 1].startsWith('╰') && frame[frame.length - 1].endsWith('─╯') && frame.slice(1, -1).every((l) => l.startsWith('│') && l.endsWith('│')) &&
     Math.abs(geo.w - p.grid.cols * p.grid.cw) < 0.01 && Math.abs(geo.h - p.grid.rows * p.grid.ch) < 0.01,
     `${frame[0]} | ${frame[frame.length - 1]}`);
-  check('the sheet has a "terminal [x] focus on open" row (13 settings, weather fx shares a row)', p.rows.includes('focusTerminal') && p.keys.length === 13,
+  check('the sheet has a "terminal [x] focus on open" row (15 settings, weather fx shares a row)', p.rows.includes('focusTerminal') && p.keys.length === 15,
     p.rows.join(' '));
   await press(page, 'Escape');
   await page.waitFor('!document.querySelector("dialog.pcd-panel").open', { timeoutMs: 3000 }).catch(() => null);

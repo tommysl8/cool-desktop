@@ -148,7 +148,7 @@ test('the validator plugin says when the package is missing, and catches a broke
   assert.ok(failed.some((n) => /every packaged script is loaded/.test(n)), failed.join('; '));
 });
 
-test('checkManifest: exactly the expected keys and permissions (no CSP override, no worker) plus a valid public key', () => {
+test('checkManifest: exactly the expected keys and permissions (no CSP override, one worker) plus a valid public key', () => {
   assert.deepEqual(plugin.checkManifest(SRC_MANIFEST), []);
   const bad = (patch) => plugin.checkManifest({ ...SRC_MANIFEST, ...patch });
   assert.ok(bad({ permissions: ['storage', 'search', 'tabs'] }).length);
@@ -157,7 +157,9 @@ test('checkManifest: exactly the expected keys and permissions (no CSP override,
   assert.ok(bad({ host_permissions: ['<all_urls>'] }).length);
   assert.ok(bad({ host_permissions: ['http://pixelclock.local/*', 'https://example.com/*'] }).length);
   assert.ok(bad({ content_security_policy: { extension_pages: "script-src 'self'" } }).length);
-  assert.ok(bad({ background: { service_worker: 'sw.js' } }).length);
+  assert.ok(bad({ background: { service_worker: 'other.js' } }).length);
+  assert.ok(bad({ optional_host_permissions: ['<all_urls>'] }).length);
+  assert.ok(bad({ content_scripts: [{ matches: ['https://*/*'], js: ['a.js'] }] }).length, 'nothing runs on a site before you allow it');
   assert.ok(bad({ web_accessible_resources: [] }).length);
   assert.ok(bad({ manifest_version: 2 }).length);
   assert.ok(bad({ chrome_url_overrides: { newtab: 'index.html' } }).length);

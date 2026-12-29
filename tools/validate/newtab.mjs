@@ -2,13 +2,15 @@
 // (JSON, encoding, references, CSP lint, glyphs, URL allowlist, vendor bytes) run in tools/validate.mjs; these are the
 // piece's own:
 //   manifest      exactly the expected keys and permissions (checkManifest in tools/build/newtab.mjs), a valid RSA
-//                 public "key", no other permission, no CSP override, no background worker; the id the key gives
+//                 public "key", no other permission, no CSP override; the id the key gives
 //                 equals src/newtab/EXTENSION_ID.txt
 //   no secrets    no private key, .pem, .crx or .key file anywhere in src/newtab or dist/newtab
 //   page          newtab.html: <meta charset> first, boot.js the first and only blocking script (under 2 KB), every
 //                 other script deferred and classic, in build order (engine.js, pcd-hook.js, schedule.js, the
 //                 themes, ... ntp-app.js last), no screens.js, title "new tab", the icon link and the inline bg style;
-//                 every packaged script loaded exactly once; nothing named with a leading "_"
+//                 every packaged script loaded exactly once (sw.js and canvas/ apart); nothing named with a leading "_"
+//   canvas        sw.js imports only packaged scripts; every file the Canvas look registers is packaged, and every
+//                 file in canvas/ is registered; it leaves sign-in, quizzes being taken and the gradebook alone
 //   config        js/pcd-config.js sets PCD.CONFIG to the values of config/user.json
 //   icons         icon16/32/48/128.png: RGBA PNGs of those sizes; 32, 48 and 128 are whole-pixel (x2, x3, x8)
 //                 scale-ups of the 16 px art, so every icon is crisp
@@ -16,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { BOOT_MAX_BYTES, CONFIG_SCRIPT, ICON_SIZES, OUT, checkManifest } from '../build/newtab.mjs';
+import { BOOT_MAX_BYTES, CONFIG_SCRIPT, ICON_SIZES, OUT, WORKER, checkManifest } from '../build/newtab.mjs';
 import { CONFIG_KEYS } from '../lib/config.mjs';
 import { ID_RE, extensionId } from '../make-key.mjs';
 
@@ -92,9 +94,9 @@ export async function validate(vctx) {
   let manifest = null;
   try {
     manifest = vctx.readJson(`${OUT}/manifest.json`);
-    const problems = checkManifest(manifest);
+    const problems = checkManifest(manifest, (vctx.config || {}).canvas);
     rows.push(row('manifest keys and permissions exactly as expected', problems.length === 0,
-      problems.length ? problems.join('; ') : `permissions ${manifest.permissions.join(', ')}; optional ${manifest.optional_permissions.join(', ')}; host ${manifest.host_permissions.join(', ')}; no CSP override, no background worker`));
+      problems.length ? problems.join('; ') : `permissions ${manifest.permissions.join(', ')}; optional ${manifest.optional_permissions.join(', ')}; host ${manifest.host_permissions.join(', ')}; asked for later ${manifest.optional_host_permissions.join(', ')}; no CSP override`));
   } catch (e) {
     rows.push(row('manifest keys and permissions exactly as expected', false, e.message));
   }
@@ -139,7 +141,7 @@ export async function validate(vctx) {
     rows.push(row('newtab.html: meta charset first, boot.js the only blocking script, the rest deferred in build order, ntp-app.js last', problems.length === 0,
       problems.length ? problems.join('; ') : `${tags.length - 1} deferred scripts after boot.js`));
     const loaded = new Set(tags.map((t) => t.src).filter(Boolean));
-    const shipped = files.map(rel).filter((f) => f.endsWith('.js'));
+    const shipped = files.map(rel).filter((f) => f.endsWith('.js') && f !== WORKER && !f.startsWith('canvas/'));
     const orphans = shipped.filter((f) => !loaded.has(f));
     const missing = [...loaded].filter((s) => !shipped.includes(s));
     rows.push(row('every packaged script is loaded by newtab.html, and every loaded script is packaged', !orphans.length && !missing.length,
@@ -152,6 +154,25 @@ export async function validate(vctx) {
     rows.push(row(`boot.js is under ${BOOT_MAX_BYTES} bytes (first paint)`, n < BOOT_MAX_BYTES, `${n} bytes`));
   } else {
     rows.push(row(`boot.js is under ${BOOT_MAX_BYTES} bytes (first paint)`, false, 'boot.js is missing'));
+  }
+
+  // The background worker and the pixel look for Canvas
+  try {
+    const names = files.map(rel);
+    const imports = [...vctx.readText(`${OUT}/${WORKER}`).matchAll(/importScripts\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
+    const context = vm.createContext({ URL });
+    vm.runInContext(vctx.readText(`${OUT}/js/ntp-canvas.js`), context, { filename: 'ntp-canvas.js' });
+    const regs = context.PCD.canvas.scripts('canvas.example.edu');
+    const used = regs.flatMap((r) => [...(r.css || []), ...(r.js || [])]);
+    const bad = [
+      ...[...imports, ...used].filter((f) => !names.includes(f)).map((f) => `${f} is not packaged`),
+      ...names.filter((f) => f.startsWith('canvas/') && !used.includes(f)).map((f) => `${f} is never registered`),
+      ...regs.filter((r) => r.matches.length !== 1 || r.allFrames || !/\/login\*.*\/take\*/.test(r.excludeMatches.join(' '))).map((r) => `${r.id} runs in the wrong places`),
+    ];
+    if (!imports.length) bad.push(`${WORKER} imports nothing`);
+    rows.push(row(`${WORKER} and the Canvas look: every file packaged and used, one site, sign-in and quizzes left alone`, !bad.length, bad.join('; ') || `${new Set(used).size} files`));
+  } catch (e) {
+    rows.push(row(`${WORKER} and the Canvas look`, false, e.message));
   }
 
   // The generated config

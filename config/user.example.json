@@ -9,5 +9,6 @@
     { "label": "maps", "url": "https://www.openstreetmap.org" },
     { "label": "open-meteo", "url": "https://open-meteo.com" }
   ],
+  "canvas": "",
   "taskbarPx": 56
 }

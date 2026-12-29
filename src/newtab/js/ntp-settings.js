@@ -20,6 +20,7 @@
  *   weatherFx bool (true)                  n w s   focusTerminal bool (true)                 n
  *   clockStatus bool (true)                n       taskbarSpace bool (true)                  w s
  *   shakeHourly bool (true)                w       debugOverlay bool (false)                 w
+ *   canvas bool (false)                    n       canvasSite host name ('')                 n
  * "Surprise me" is an action, not a setting (the new tab's surprise lasts for that tab only).
  * A stored key the schema does not know is dropped on read and removed by the store's next write, quietly. The new
  * tab's links [1]-[9] are the shortcuts, so at most 9 are kept (a longer list keeps its first 9). focusTerminal: the
@@ -107,6 +108,8 @@
     { key: 'shortcuts', kind: 'shortcuts', fallback: [], config: ['shortcuts'], scopes: [N], label: 'my shortcuts', max: SHORTCUTS_MAX },
     { key: 'clockStatus', kind: 'bool', fallback: true, config: ['clockStatus'], scopes: [N], label: 'pixelclock status' },
     { key: 'focusTerminal', kind: 'bool', fallback: true, config: ['focusTerminal'], scopes: [N], label: 'focus the terminal on open' },
+    { key: 'canvas', kind: 'bool', fallback: false, config: [], scopes: [N], label: 'the pixel look on canvas' },
+    { key: 'canvasSite', kind: 'site', fallback: '', config: ['canvas'], scopes: [N], label: 'canvas address', max: 253 },
     { key: 'shakeHourly', kind: 'bool', fallback: true, config: ['shakeHourly'], scopes: [W], label: 'surprise on the hour' },
     { key: 'taskbarSpace', kind: 'bool', fallback: true, config: ['taskbarSpace'], scopes: [W, T], label: 'keep clear of the taskbar' },
     { key: 'debugOverlay', kind: 'bool', fallback: false, config: ['debugOverlay'], scopes: [W], label: 'debug overlay' }
@@ -392,6 +395,15 @@
         if (charCount(city) > CITY_MAX) return bad('that city name is too long (' + CITY_MAX + ' characters at most)');
         return good(city);
       }
+      case 'site': {
+        // the host name of a Canvas site; js/ntp-canvas.js knows how to read one out of a pasted address
+        if (typeof value !== 'string') return bad('type your canvas address');
+        var typed = cleanLine(value);
+        if (!typed) return good('');
+        if (!PCD.canvas) return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(typed) ? good(typed) : bad('type your canvas address');
+        var site = PCD.canvas.host(typed);
+        return site.ok ? good(site.host) : bad(site.reason);
+      }
       case 'theme': {
         if (typeof value !== 'string') return bad('a theme is "auto" or a theme id');
         var id = value.trim().toLowerCase();
@@ -430,6 +442,7 @@
       }
       out[d.key] = v;
     });
+    if (own(out, 'canvas') && out.canvasSite) out.canvas = true; // an address in the config is a yes
     return out;
   }
 

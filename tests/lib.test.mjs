@@ -110,6 +110,7 @@ test('config: each rule rejects its bad value, and messages never carry the city
     [{ shortcuts: [{ label: 'a', url: 'https://a.example', icon: 'x' }] }, /unknown keys icon/],
     [{ taskbarPx: -1 }, /"taskbarPx" must be an integer from 0 to 200/],
     [{ taskbarPx: 56.5 }, /"taskbarPx" must be an integer from 0 to 200 \(got 56\.5\)/],
+    [{ canvas: 'https://canvas.example.edu' }, /"canvas" must be "" or your Canvas site's host name/],
     [{ theme: 'mono' }, /unknown key "theme"/],
   ];
   for (const [change, re] of cases) {
